@@ -347,8 +347,8 @@ textarea.mdesc{min-height:96px;font-size:14.5px;line-height:1.45;resize:vertical
  .go{margin-left:4px;flex:1;min-width:0;max-width:150px}.go input{width:100%;font-size:16px}
  .sync span{display:none}
  .me span{display:none}.me img{width:30px;height:30px}
- .gchip{font-size:0;padding:0;width:30px;height:30px;border-radius:50%;margin-right:4px;position:relative}
- .gchip::after{content:'G';font-size:14px;font-weight:800}
+ #gchip.gchip{font-size:0;padding:0;width:32px;height:32px;border-radius:50%;margin-right:4px;flex:none;display:grid;place-items:center}
+ #gchip.gchip::after{content:'G';font-size:15px;font-weight:800}
  /* menú lateral como cajón */
  .side{position:fixed;top:52px;left:0;bottom:0;z-index:40;width:270px!important;border-right:1px solid var(--line)!important;padding:8px 0!important;transform:translateX(-105%);transition:transform .2s;box-shadow:var(--sh)}
  body.mside .side{transform:none}
@@ -458,8 +458,8 @@ textarea.mdesc{min-height:96px;font-size:14.5px;line-height:1.45;resize:vertical
  .mic{margin-left:auto;display:flex;gap:4px}.mic i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--bg);color:var(--mute)}
  .mic i svg{width:14px;height:14px}.mic i.pend{background:#FB8C00;color:#fff}.mic i.ok{background:var(--green);color:#fff}.mic i.fin{background:var(--blue);color:#fff}
  /* hoja */
- .mbox.sheet{height:auto;max-height:92%;margin-top:auto;border-radius:16px 16px 0 0}
- .modal:has(.mbox.sheet){place-items:end stretch}
+ .mbox.bsheet{height:auto;max-height:92%;margin-top:auto;border-radius:16px 16px 0 0}
+ .modal:has(.mbox.bsheet){place-items:end stretch}
  .sheetb h4{margin:12px 0 6px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
  .schips{display:flex;flex-wrap:wrap;gap:6px}
  .schip2{border:2px solid var(--c,var(--line));background:var(--panel);color:var(--ink);border-radius:999px;padding:7px 13px;font-weight:700;font-size:14px}

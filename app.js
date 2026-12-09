@@ -213,7 +213,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.10-2';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.10-3';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
@@ -324,7 +324,7 @@ function mobRow(o){const ph=phaseOf(o.phase),ds=dsOf(o.des),ot=outOf(o.out);cons
  <div class="mwork">${esc(o.work||'')}</div>
  <div class="mr3"><span class="mtag" style="background:${esc(ph?.color||'#999')};color:#fff">${esc(ph?.name||'?')}</span><span class="mtag" style="background:${esc(ds?.bg||'#eee')};color:${esc(ds?.fg||'#333')}">${esc(ds?.name||'')}</span><span class="mout">${esc(ot?.name||'')}${o.loc?' · '+esc(o.loc):''}</span>
  <span class="mic">${m?`<i class="${o.disp?.st==='done'?'ok':dp?'pend':''}" title="${esc(DMODE[m].n)}">${IC[DMODE[m].ic]}</i>`:''}${pc?`<i title="Cortes pendientes">${IC.cut}</i>`:''}${pp?`<i title="Pedidos sin recibir">${IC.cart}</i>`:''}${nf?`<i title="Archivos">${IC.file}</i>`:''}${ph?.final&&!dp?`<i class="fin" title="Lista para facturar">${IC.check}</i>`:''}</span></div></td>`}
-function openSheet(id){modalOpen({id,size:'sheet',html:()=>{const o=getOrder(id);if(!o)return`<div class="mhead"><h2>Orden no encontrada</h2><span class="grow"></span>${closeX}</div>`;
+function openSheet(id){modalOpen({id,size:'bsheet',html:()=>{const o=getOrder(id);if(!o)return`<div class="mhead"><h2>Orden no encontrada</h2><span class="grow"></span>${closeX}</div>`;
  const ph=phaseOf(o.phase),ot=outOf(o.out),m=modeOf(o),dp=dispPending(o);const pc=(o.cuts||[]).filter(c=>c.st==='pend').length,pp=(o.peds||[]).filter(p=>p.st!=='rec').length,nf=(o.files||[]).length;
  const chips=(arr,cur,act,col)=>`<div class="schips">${arr.map(x=>`<button class="schip2 ${x.id===cur?'on':''}" data-a="${act}" data-v="${esc(x.id)}" style="${col(x)}">${esc(x.name)}</button>`).join('')}</div>`;
  const big=(a,ic,l,extra='',cls='')=>`<button class="sbig ${cls}" data-a="${a}" ${extra}>${ic}<span>${l}</span></button>`;

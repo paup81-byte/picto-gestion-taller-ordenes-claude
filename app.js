@@ -213,7 +213,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.09-2';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.10-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
@@ -320,8 +320,8 @@ function rowHtml(o,alt){const ph=phaseOf(o.phase),ds=dsOf(o.des),ot=outOf(o.out)
 <td class="c-notes"><textarea class="cell" data-f="notes" rows="1" placeholder="Añadir nota..." title="${esc(o.notes)}">${esc(o.notes)}</textarea></td>
 <td class="c-act"><span class="acts"><button class="b-ord" data-a="open" title="Abrir ficha">${IC.doc}Orden</button><button class="b-del" data-a="trash" title="Mover a la papelera">${IC.trash}</button></span></td></tr>`}
 V.ordenes={mount(){const F=UI.F;
- $('#view').innerHTML=`${backupBanner()}<div class="bar">
- <label class="srch">${I('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>')}<input id="fq" placeholder="Buscar cliente o trabajo…" value="${esc(F.q)}"></label>
+ $('#view').innerHTML=`${backupBanner()}<div class="bar obar ${UI.mfilt?'open':''}">
+ <label class="srch">${I('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>')}<input id="fq" placeholder="Buscar cliente o trabajo…" value="${esc(F.q)}"></label><button class="btn mfilt" id="mfilt">Filtros${[F.n,F.ph,F.out,F.loc,F.urg,F.over].filter(Boolean).length?` (${[F.n,F.ph,F.out,F.loc,F.urg,F.over].filter(Boolean).length})`:''}</button>
  <input id="fn" class="w80" placeholder="Nº orden" inputmode="numeric" value="${esc(F.n)}">
  <select id="fph"><option value="">Todas las fases</option>${opts(phases(),F.ph)}</select>
  <select id="fout"><option value="">Toda salida</option>${opts(outs(),F.out)}</select>
@@ -340,6 +340,7 @@ V.ordenes={mount(){const F=UI.F;
  $('#fph').onchange=e=>{F.ph=e.target.value;upd()};$('#fout').onchange=e=>{F.out=e.target.value;upd()};$('#floc').onchange=e=>{F.loc=e.target.value;upd()};
  $('#furg').onchange=e=>{F.urg=e.target.checked;upd()};$('#fover').onchange=e=>{F.over=e.target.checked;upd()};
  $('#fgrp').onchange=e=>{UI.group=e.target.checked;LS.set('group',UI.group);this.refresh()};
+ $('#mfilt').onclick=()=>{UI.mfilt=!UI.mfilt;$('.obar').classList.toggle('open',UI.mfilt)};
  $('#fclr').onclick=()=>{Object.assign(F,{q:'',n:'',ph:'',out:'',loc:'',urg:false,over:false,disp:''});LS.set('F',F);V.ordenes.mount()};
  $('#selall').onchange=e=>{const ids=this.visible.map(o=>o._id);if(e.target.checked)ids.forEach(i=>UI.sel.add(i));else UI.sel.clear();this.refresh()};
  this.refresh()},
@@ -394,7 +395,10 @@ document.addEventListener('keydown',e=>{const t=e.target instanceof Element?e.ta
 $('#goNum').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const n=e.target.value.trim();ensureHist();
  const tryOpen=()=>{const o=allOrders().find(o=>String(o.num)===n);if(o){openOrder(o._id);e.target.value='';e.target.blur();return true}return false};
  if(!tryOpen())setTimeout(()=>{if(!tryOpen())toast(`No se encuentra la orden ${n}.`,'err')},1200)});
-$('#sideBtn').onclick=()=>{document.body.classList.toggle('noside');LS.set('side',document.body.classList.contains('noside'))};
+const isMob=()=>matchMedia('(max-width:760px)').matches;
+$('#sideBtn').onclick=()=>{if(isMob()){document.body.classList.toggle('mside');return}document.body.classList.toggle('noside');LS.set('side',document.body.classList.contains('noside'))};
+document.addEventListener('click',e=>{if(!document.body.classList.contains('mside'))return;if(e.target.closest('.mback')||e.target.closest('#side a'))document.body.classList.remove('mside')});
+addEventListener('hashchange',()=>document.body.classList.remove('mside'));
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal'&&M.cur?.light)modalClose()});
 
 document.addEventListener('click',async e=>{const t=e.target;
@@ -540,11 +544,11 @@ function fichaHtml(){const id=M.cur.id,o=getOrder(id);if(!o)return`<div class="m
  ${fld('Operarios asignados',inp('inst.ops',i.ops,'placeholder="Ej.: Toni, Miquel"'),'s2')}${fld('Localidad',inp('loc',o.loc,'list="dl-locs"'))}${fld('Dirección',inp('addr',o.addr))}
  ${fld('Notas de instalación',`<textarea class="fi" data-f="inst.notes">${esc(i.notes)}</textarea>`,'s4')}</div>`}
  else if(tab==='log'){const h=(o.hist||[]).slice().reverse();resolveNames(h.map(x=>x.u));body=h.length?`<table class="t"><thead><tr><th style="width:160px">Fecha</th><th style="width:160px">Usuario</th><th>Cambio</th></tr></thead><tbody>${h.map(x=>`<tr><td>${fdt(x.t)}</td><td>${esc(nm(x.u))}</td><td>${esc(x.w)}</td></tr>`).join('')}</tbody></table><p class="muted small">Se guardan los últimos 80 cambios de cada orden.</p>`:'<p class="muted">Sin cambios registrados.</p>'}
- return`<div class="mhead"><span class="onum">${esc(o.num)}</span><div style="max-width:40%"><div class="ocli">${esc(o.cli||'Sin cliente')}${csubTag(o)}</div><div class="owork">${esc(o.work)}</div></div>${st}
+ return`<div class="mhead ohead"><span class="onum">${esc(o.num)}</span><div class="otit" style="max-width:40%"><div class="ocli">${esc(o.cli||'Sin cliente')}${csubTag(o)}</div><div class="owork">${esc(o.work)}</div></div>${st}
  <select class="pill" data-f="phase" style="--c:${esc(ph?.color||'#999')};width:170px">${opts(phases(),o.phase)}</select><button class="urg ${o.urg?'on':''}" data-a="urg">URG</button>
  <span class="grow"></span>
  ${o.status==='active'&&ph?.final?`<button class="btn b" data-a="finish">${IC.check}Terminada · a facturar</button>`:''}${o.status==='bill'?`<button class="btn" data-a="unbill">${IC.undo}Devolver a activas</button><button class="btn b" data-a="billed">${IC.check}Facturada · al historial</button>`:''}${o.status==='history'?`<button class="btn b" data-a="react">${IC.undo}Reactivar</button>`:''}
- <button class="btn" data-a="pdf">${IC.pdf}Imprimir / PDF</button><button class="btn" data-a="dup">${IC.copy}Duplicar</button>${o.status!=='trash'?`<button class="btn" data-a="trash" title="Papelera" style="color:var(--red)">${IC.trash}</button>`:''}${closeX}</div>
+ <button class="btn" data-a="pdf" title="Imprimir / PDF">${IC.pdf}<span class="lbl">Imprimir / PDF</span></button><button class="btn" data-a="dup" title="Duplicar">${IC.copy}<span class="lbl">Duplicar</span></button>${o.status!=='trash'?`<button class="btn" data-a="trash" title="Papelera" style="color:var(--red)">${IC.trash}</button>`:''}${closeX}</div>
  <div class="tabs">${tabs.map(([k,l])=>`<button data-a="tab" data-t="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</div><div class="mbody ed">${body}</div>`}
 function supsOf(o){const s=new Set();for(const l of o.lines||[])if(l.sup)s.add(S.sups.get(l.sup)?.name||l.supT);for(const p of o.peds||[])if(p.sup)s.add(S.sups.get(p.sup)?.name||p.supT);return[...s].filter(Boolean)}
 
@@ -1666,7 +1670,7 @@ async function pdfOrders(list){list=list.filter(Boolean);if(!list.length)return;
  const name=list.length===1?`Orden_${list[0].num}.pdf`:`Ordenes_${list.length}_${todayISO()}.pdf`;save(name,doc.output('blob'))}
 
 /* ================= arranque ================= */
-async function init(){if(LS.get('side',false))document.body.classList.add('noside');applySettings();route();
+async function init(){if(LS.get('side',false)&&!isMob())document.body.classList.add('noside');if(!$('.mback')){const mb=document.createElement('div');mb.className='mback';document.body.appendChild(mb)}applySettings();route();
  const[db,user,assets,dl]=await Promise.all([use('db'),use('user'),use('assets'),use('downloads')]);S.db=db;S.user=user;S.assets=assets;S.dl=dl;use('mcp').then(x=>{S.mcp=x;setTimeout(()=>autoBackup(),25000)});use('sample').then(x=>{S.sample=x});
  if(!db){$('#view').innerHTML='<div class="empty"><h2>No se puede acceder a la base de datos</h2><p>Abre esta aplicación desde claude.ai con tu sesión iniciada y con acceso concedido por el propietario.</p></div>';setSync();return}
  if(user){S.me=(await user.id())||'';S.meP=await user.me();S.isAdmin=await user.canEdit();const cw=await user.can('data.write');S.canWrite=cw===null?null:cw;

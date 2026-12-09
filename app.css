@@ -335,3 +335,106 @@ textarea.mdesc{min-height:96px;font-size:14.5px;line-height:1.45;resize:vertical
 .subs{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.subs .duo{width:100%;gap:6px}
 
 .appv{padding:14px 16px 10px;font-size:11px;color:var(--mute);opacity:.7}
+
+/* ================= MÓVIL ================= */
+.mback{display:none}
+.mfilt{display:none}
+@media (max-width:760px){
+ html,body{font-size:15px}
+ .top{height:52px;padding:0 8px;gap:6px}
+ .shell{height:calc(100% - 52px)}
+ .brand small{display:none}
+ .go{margin-left:4px;flex:1;min-width:0;max-width:150px}.go input{width:100%;font-size:16px}
+ .sync span{display:none}
+ .me span{display:none}.me img{width:30px;height:30px}
+ .gchip{font-size:0;padding:0;width:30px;height:30px;border-radius:50%;margin-right:4px;position:relative}
+ .gchip::after{content:'G';font-size:14px;font-weight:800}
+ /* menú lateral como cajón */
+ .side{position:fixed;top:52px;left:0;bottom:0;z-index:40;width:270px!important;border-right:1px solid var(--line)!important;padding:8px 0!important;transform:translateX(-105%);transition:transform .2s;box-shadow:var(--sh)}
+ body.mside .side{transform:none}
+ body.mside .mback{display:block;position:fixed;inset:52px 0 0 0;background:rgba(20,15,35,.35);z-index:39}
+ .side a{padding:11px 18px;font-size:15.5px}.side a.sub{padding:8px 18px 8px 44px}
+ /* barras de filtros y pestañas */
+ .bar{padding:8px;gap:6px}
+ .bar>*{max-width:100%}
+ .bar input,.bar select,.fi,.cell{font-size:16px}
+ .bar .srch{flex:1 1 100%}.bar .srch input,.srch input{width:100%!important}
+ .bar .grow{display:none}
+ .bar select{flex:1 1 calc(50% - 6px);min-width:0}
+ .bar .stats{width:100%}
+ .mfilt{display:inline-flex}
+ .obar .srch{flex:1 1 calc(100% - 110px)!important;min-width:0}
+ .obar:not(.open)>:is(#fn,#fph,#fout,#floc,label.chk,#fclr){display:none}
+ .obar.open #fn{flex:1 1 calc(50% - 6px)}
+ .obar .btn.p{flex:1 1 auto}
+ .banner{padding:6px 10px;font-size:13px}.banner .btn{height:32px}
+ .ohead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+ .ohead>*{order:3}.ohead .onum{order:0}.ohead .otit{order:1;flex:1 1 calc(100% - 110px);max-width:none!important;min-width:0}.ohead>[data-a=mclose]{order:2}
+ .ohead .grow,.ohead .lbl{display:none}
+ .ohead .owork,.ohead .ocli{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ohead .pill{width:auto!important;flex:1 1 140px;height:36px}
+ .ohead .urg{height:36px;width:48px}
+ .ohead .btn.b{flex:1 1 100%}
+ .btn{height:38px;padding:0 12px}.btn.sm{height:32px}
+ .tabs{padding:0 6px}.tabs button,.tabs a{padding:11px 10px}
+ .scrollv{padding:10px 8px 60px}
+ .tw,.scrollv{-webkit-overflow-scrolling:touch}
+ .tw{overflow-x:auto}
+ /* parrilla de órdenes → tarjetas */
+ .gridwrap{background:var(--bg);padding:6px 6px 70px}
+ table.grid,table.grid tbody{display:block;width:100%}
+ table.grid colgroup,table.grid thead{display:none}
+ .grid tr.r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"num urg" "cli cli" "work work" "phase des" "out due" "loc loc" "notes notes" "act act";
+  gap:6px 6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;box-shadow:0 1px 3px rgba(30,20,60,.06)}
+ .grid tr.r.is-urg{border-left:4px solid var(--red)}
+ .grid tr.r.is-sel{outline:2px solid var(--p)}
+ .grid tr.r td{display:block;height:auto;border:0;padding:0;background:transparent!important;box-shadow:none!important;min-width:0}
+ .grid td.c-sel{display:none!important}
+ .grid td.c-num{grid-area:num}.grid td.c-cli{grid-area:cli}.grid td.c-work{grid-area:work}.grid td.c-out{grid-area:out}.grid td.c-loc{grid-area:loc}
+ .grid td.c-des{grid-area:des}.grid td.c-phase{grid-area:phase}.grid td.c-urg{grid-area:urg}.grid td.c-due{grid-area:due}.grid td.c-notes{grid-area:notes}.grid td.c-act{grid-area:act}
+ .grid .cell{height:36px}
+ .grid .cell.num{font-size:19px;width:70px;color:var(--p)}
+ .grid td.c-cli .cell{font-weight:800;font-size:16.5px}
+ .grid td.c-work .cell{border-color:var(--line);background:var(--fld)}
+ .grid td.c-urg{justify-self:end}
+ .grid td.c-out .cell,.grid td.c-due .cell,.grid td.c-loc .cell{border-color:var(--line);background:var(--fld)}
+ .grid td.c-cli .clw{gap:6px}
+ .grid .pill,.grid .dpill{height:34px;font-size:14px}
+ .grid .urg{height:34px;width:48px}
+ .grid .dlb,.grid .conf,.grid .dsp{width:34px;height:34px;flex:none}
+ .grid .pin{width:30px}
+ .grid textarea.cell{border-color:var(--line);background:var(--fld);white-space:normal;line-height:1.3;padding:7px 8px;height:auto;min-height:36px;max-height:80px;overflow:auto}
+ .grid textarea.cell:focus{position:static;height:110px;max-height:none}
+ .grid .acts{justify-content:stretch;gap:8px}.grid .b-ord{flex:1;height:40px;justify-content:center;font-size:15px}.grid .b-del{width:48px;height:40px}
+ .grid tr.gh{display:block;margin:12px 2px 8px}
+ .grid tr.gh td{display:block;height:auto;padding:9px 12px;border-radius:10px;font-size:15px}
+ /* ventanas → pantalla completa */
+ .modal{padding:0;place-items:stretch}
+ .mbox,.mbox.mid,.mbox.big{width:100vw;max-width:100vw;height:100%;max-height:100%;border-radius:0}
+ .mhead{padding:8px 10px;gap:6px}.mhead h2{font-size:17px}
+ .mhead .btn{height:34px;padding:0 9px;font-size:13px}
+ .mbody{padding:10px}
+ .mfoot{flex-wrap:wrap;padding:8px}.mfoot>*{flex:1 1 auto}.mfoot .muted{flex-basis:100%}
+ .dlg .dbox{width:94vw}
+ .fgrid,.fgrid[style]{grid-template-columns:1fr!important;gap:10px}
+ .fgrid .s2,.fgrid .s4{grid-column:1/-1}
+ .mrow1{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .msecs,.mgrid{grid-template-columns:1fr!important}
+ .mgrid>*,.msecs>*{grid-column:1/-1!important}
+ .tabs>*{flex:none}
+ .onum{font-size:24px}.ocli{font-size:15px}.owork{font-size:13.5px}
+ .card{overflow-x:auto}
+ .kcard{overflow-x:auto}.kvt{min-width:620px}
+ .card table.t{min-width:520px}
+ .mcard{padding:10px}
+ .mcodebox input{font-size:20px}
+ .kpis .kpi{flex:1 1 calc(50% - 10px)}
+ .cutg{grid-template-columns:1fr!important}
+ .kgrid{grid-template-columns:1fr}
+ .kvt{display:block;overflow-x:auto}
+ table.t{font-size:14px}
+ .sinfo>div{min-width:calc(50% - 6px)}
+ .toasts{left:8px;right:8px;bottom:8px}.toast{max-width:none}
+ .pop{max-width:94vw}
+}
+@media (max-width:760px){.mcodebox .chip,.mdec .chip{white-space:normal;max-width:100%;height:auto}}

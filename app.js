@@ -213,7 +213,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.10-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.10-2';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
@@ -318,7 +318,27 @@ function rowHtml(o,alt){const ph=phaseOf(o.phase),ds=dsOf(o.des),ot=outOf(o.out)
 <td class="c-urg"><button class="urg ${o.urg?'on':''}" data-a="urg" title="Marcar/desmarcar urgente">URG</button></td>
 <td class="c-due"><input type="date" class="cell ${isOver(o)?'over':''}" data-f="due" value="${esc(o.due||'')}" title="${isOver(o)?'Fecha vencida':''}"></td>
 <td class="c-notes"><textarea class="cell" data-f="notes" rows="1" placeholder="Añadir nota..." title="${esc(o.notes)}">${esc(o.notes)}</textarea></td>
-<td class="c-act"><span class="acts"><button class="b-ord" data-a="open" title="Abrir ficha">${IC.doc}Orden</button><button class="b-del" data-a="trash" title="Mover a la papelera">${IC.trash}</button></span></td></tr>`}
+<td class="c-act"><span class="acts"><button class="b-ord" data-a="open" title="Abrir ficha">${IC.doc}Orden</button><button class="b-del" data-a="trash" title="Mover a la papelera">${IC.trash}</button></span></td>${mobRow(o)}</tr>`}
+function mobRow(o){const ph=phaseOf(o.phase),ds=dsOf(o.des),ot=outOf(o.out);const m=modeOf(o);const dp=dispPending(o);const pc=(o.cuts||[]).filter(c=>c.st==='pend').length,pp=(o.peds||[]).filter(p=>p.st!=='rec').length,nf=(o.files||[]).length;
+ return`<td class="c-mob" data-a="msheet"><div class="mr1"><b class="mnum">${esc(o.num)}</b><span class="mcli">${esc(o.cli||'Sin cliente')}</span>${csubTag(o,1)}${o.urg?'<span class="murg">URG</span>':''}<span class="mdue ${isOver(o)?'over':''}">${o.due?fdate(o.due).slice(0,5):''}</span></div>
+ <div class="mwork">${esc(o.work||'')}</div>
+ <div class="mr3"><span class="mtag" style="background:${esc(ph?.color||'#999')};color:#fff">${esc(ph?.name||'?')}</span><span class="mtag" style="background:${esc(ds?.bg||'#eee')};color:${esc(ds?.fg||'#333')}">${esc(ds?.name||'')}</span><span class="mout">${esc(ot?.name||'')}${o.loc?' · '+esc(o.loc):''}</span>
+ <span class="mic">${m?`<i class="${o.disp?.st==='done'?'ok':dp?'pend':''}" title="${esc(DMODE[m].n)}">${IC[DMODE[m].ic]}</i>`:''}${pc?`<i title="Cortes pendientes">${IC.cut}</i>`:''}${pp?`<i title="Pedidos sin recibir">${IC.cart}</i>`:''}${nf?`<i title="Archivos">${IC.file}</i>`:''}${ph?.final&&!dp?`<i class="fin" title="Lista para facturar">${IC.check}</i>`:''}</span></div></td>`}
+function openSheet(id){modalOpen({id,size:'sheet',html:()=>{const o=getOrder(id);if(!o)return`<div class="mhead"><h2>Orden no encontrada</h2><span class="grow"></span>${closeX}</div>`;
+ const ph=phaseOf(o.phase),ot=outOf(o.out),m=modeOf(o),dp=dispPending(o);const pc=(o.cuts||[]).filter(c=>c.st==='pend').length,pp=(o.peds||[]).filter(p=>p.st!=='rec').length,nf=(o.files||[]).length;
+ const chips=(arr,cur,act,col)=>`<div class="schips">${arr.map(x=>`<button class="schip2 ${x.id===cur?'on':''}" data-a="${act}" data-v="${esc(x.id)}" style="${col(x)}">${esc(x.name)}</button>`).join('')}</div>`;
+ const big=(a,ic,l,extra='',cls='')=>`<button class="sbig ${cls}" data-a="${a}" ${extra}>${ic}<span>${l}</span></button>`;
+ return`<div class="mhead"><span class="onum">${esc(o.num)}</span><div class="otit"><div class="ocli">${esc(o.cli||'Sin cliente')}${csubTag(o,1)}</div><div class="owork">${esc(o.work||'')}</div></div><span class="grow"></span>${closeX}</div>
+ <div class="mbody ed sheetb">
+ ${o.status==='active'&&ph?.final&&!dp?`<button class="btn b sfin" data-a="finish">${IC.check}Terminada · pasar a facturar</button>`:''}
+ ${m&&o.status==='active'?`<button class="btn sdisp ${o.disp?.st==='done'?'ok':dp?'pend':''}" data-a="disp">${IC[DMODE[m].ic]}${o.disp?.st==='done'?esc(DMODE[m].D)+' ✓':dp?esc(DMODE[m].P)+' · gestionar':esc(DMODE[m].n[0].toUpperCase()+DMODE[m].n.slice(1))+': rellenar / marcar'}</button>`:''}
+ <h4>Fase</h4>${chips(phases(),o.phase,'mph',x=>`--c:${x.color}`)}
+ <h4>Diseño</h4>${chips(dstates(),o.des,'mdes',x=>`--c:${x.bg};--t:${x.fg}`)}
+ <h4>Salida</h4>${chips(outs(),o.out,'mout',()=>'')}
+ <div class="sacts">${big('urg',`<b class="urg ${o.urg?'on':''}">URG</b>`,o.urg?'Quitar urgente':'Urgente')}${big('files',IC.dl,`Archivos${nf?' ('+nf+')':''}`)}${big('cutsopen',IC.cut,`Cortes${pc?' ('+pc+')':''}`)}${big('peds',IC.cart,`Pedidos${pp?' ('+pp+')':''}`)}${o.phone?`<a class="sbig" href="tel:${esc(o.phone)}">${IC.users}<span>Llamar</span></a>`:''}${o.addr||o.loc?`<a class="sbig" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([o.addr,o.loc,'Mallorca'].filter(Boolean).join(', '))}">${IC.pin}<span>Mapa</span></a>`:''}</div>
+ <div class="fgrid">${fld('Fecha prevista de salida',`<input class="fi ${isOver(o)?'over':''}" type="date" data-f="due" value="${esc(o.due||'')}">`)}${ot?.loc!==false?fld('Localidad',`<input class="fi" data-f="loc" list="dl-locs" value="${esc(o.loc||'')}">`):''}
+ ${fld('Notas',`<textarea class="fi" data-f="notes" rows="2">${esc(o.notes||'')}</textarea>`,'s4')}</div>
+ <div class="sfoot"><button class="btn p" data-a="open">${IC.doc}Editar orden completa</button><button class="btn" data-a="dup">${IC.copy}Duplicar</button><button class="btn" data-a="pdf">${IC.pdf}PDF</button><button class="btn" data-a="trash" style="color:var(--red)">${IC.trash}</button></div></div>`}})}
 V.ordenes={mount(){const F=UI.F;
  $('#view').innerHTML=`${backupBanner()}<div class="bar obar ${UI.mfilt?'open':''}">
  <label class="srch">${I('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>')}<input id="fq" placeholder="Buscar cliente o trabajo…" value="${esc(F.q)}"></label><button class="btn mfilt" id="mfilt">Filtros${[F.n,F.ph,F.out,F.loc,F.urg,F.over].filter(Boolean).length?` (${[F.n,F.ph,F.out,F.loc,F.urg,F.over].filter(Boolean).length})`:''}</button>
@@ -407,9 +427,12 @@ document.addEventListener('click',async e=>{const t=e.target;
  const gh=t.closest('#grid tr.gh');if(gh){const g=gh.dataset.grp;UI.closed.has(g)?UI.closed.delete(g):UI.closed.add(g);LS.set('closed',[...UI.closed]);V.ordenes.refresh();return}
  const nav=t.closest('[data-nav="nueva"]');if(nav){e.preventDefault();openNew();return}
  const a=t.closest('[data-a]');if(!a)return;const act=a.dataset.a;const id=a.closest('[data-id]')?.dataset.id;
+ if(a.closest('.sheetb')&&document.activeElement?.closest?.('.sheetb'))document.activeElement.blur();
  switch(act){
  case 'sel':UI.sel[a.checked?'add':'delete'](id);V.ordenes.refresh();return;
  case 'new':openNew();return;
+ case 'msheet':openSheet(id);return;
+ case 'mph':case 'mdes':case 'mout':{const f={mph:'phase',mdes:'des',mout:'out'}[act];if(getOrder(id)?.[f]!==a.dataset.v)handleOrderField(id,f,a.dataset.v);return}
  case 'urg':{const o=getOrder(id);if(o&&needWrite())saveOrder(id,{urg:!o.urg},'Urgente: '+(o.urg?'No':'Sí'));return}
  case 'open':openOrder(id);return;
  case 'peds':openOrder(id,'ped');return;

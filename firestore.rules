@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function email() {
+      return request.auth != null && request.auth.token.email_verified == true
+        ? request.auth.token.email.lower() : '';
+    }
+    function acc() { return get(/databases/$(database)/documents/config/access).data; }
+    function hasAcc() { return exists(/databases/$(database)/documents/config/access); }
+    function isAdmin() {
+      return email() == 'paup81@gmail.com' || (hasAcc() && email() in acc().admins);
+    }
+    function allowed() {
+      return isAdmin() || (hasAcc() && email() in acc().emails);
+    }
+    // Lista de cuentas y clave de la IA: las leen los autorizados, solo las cambia un administrador
+    match /config/{doc} {
+      allow read: if allowed();
+      allow write: if isAdmin();
+    }
+    // Todo lo demás (órdenes, clientes, materiales, ajustes…): cuentas autorizadas
+    match /{coll}/{rest=**} {
+      allow read, write: if coll != 'config' && allowed();
+    }
+  }
+}

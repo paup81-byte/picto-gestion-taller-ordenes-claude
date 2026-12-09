@@ -333,3 +333,5 @@ textarea.mdesc{min-height:96px;font-size:14.5px;line-height:1.45;resize:vertical
 .csub{display:inline-block;margin-left:6px;padding:0 6px;border-radius:5px;background:#EDE7F6;color:var(--p);font-size:11.5px;font-weight:700;line-height:18px;vertical-align:middle;white-space:nowrap}
 .clw{display:flex;align-items:center;min-width:0}.clw .cell{flex:1;min-width:0}
 .subs{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.subs .duo{width:100%;gap:6px}
+
+.appv{padding:14px 16px 10px;font-size:11px;color:var(--mute);opacity:.7}

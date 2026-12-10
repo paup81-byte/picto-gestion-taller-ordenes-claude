@@ -213,7 +213,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.10-3';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.10-4';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
@@ -451,6 +451,8 @@ document.addEventListener('click',async e=>{const t=e.target;
  case 'bpdf':pdfOrders([...UI.sel].map(getOrder).filter(Boolean).sort((x,y)=>x.num-y.num));return;
  case 'btrash':if(await ask(`¿Mover ${UI.sel.size} orden(es) a la papelera?`,'Mover a la papelera',true)){for(const i of[...UI.sel]){const o=getOrder(i);await saveOrder(i,{status:'trash',prevStatus:o.status,delAt:Date.now(),delBy:S.me},'Movida a la papelera')}UI.sel.clear();refresh()}return;
  case 'bnone':UI.sel.clear();V.ordenes.refresh();return;
+ case 'ltog':{const c=a.closest('.mcard');if(!c)return;lopenSet(c.dataset.k,!LOPEN.has(c.dataset.k));modalRender();return}
+ case 'lall1':case 'lall0':{$$('#mbox .mcard').forEach(c=>lopenSet(c.dataset.k,act==='lall1'));modalRender();return}
  case 'ladd':case 'lup':case 'ldown':case 'ldup':case 'ldel':return lineAction(id,act,+a.closest('[data-l]')?.dataset.l);
  case 'cutsopen':openOrder(id,'cut');return;
  case 'cregen':case 'cadd':case 'xdel':return cutAction(id,act,+a.closest('[data-c]')?.dataset.c);
@@ -632,13 +634,20 @@ function applyCode(l,code,reset){l.code=String(code||'').toUpperCase().trim();co
   if(set[p.k])continue;set[p.k]=1;if(l[p.k]!==p.x.id){l[p.k]=p.x.id;l[p.k+'T']=codeTxt(p.x);fixProd(l,p.k);}
   if(p.k==='sop'){const th=(p.x.thick||[]).map(String);if(th.length===1)l.esp=th[0];else if(th.length&&!th.includes(String(l.esp)))l.esp=''}}
  return{msg:r.parts.map(p=>`${p.x.ref} → ${p.x.name}`).join(' · '),junk:r.junk||'',parts:r.parts}}
+const LOPEN=new Set(LS.get('lopen',[]));const lkey=(o,l,i)=>l.id||(o._id+'#'+i);
+function lopenSet(k,on){on?LOPEN.add(k):LOPEN.delete(k);LS.set('lopen',[...LOPEN].slice(-300))}
+function lineSum(o,l,i,cs){const sp=catItem('sop',l.sop),m=catItem('mat',l.mat);const nf=(o.files||[]).filter(f=>f.lid&&f.lid===l.id).length;
+ const bits=[num(l.uds)?`<b>${esc(l.uds)} uds</b>`:'',num(l.w)&&num(l.h)?`<b>${esc(l.w)} × ${esc(l.h)} cm</b>`:'',sp?esc(sp.name)+(l.col?' '+esc(l.col):''):'',m?esc(m.name)+(l.matPT?' · '+esc(l.matPT):''):'',l.acaT?esc(l.acaT):'',l.sup?'Proveedor: '+esc(l.supT||S.sups.get(l.sup)?.name||''):''].filter(Boolean);
+ return`<div class="msum" data-a="ltog"><div class="msl">${bits.join('<span class="dot">·</span>')||'<span class="muted">Sin datos todavía</span>'}</div>${l.desc?`<div class="msd">${esc(String(l.desc).slice(0,160))}${String(l.desc).length>160?'…':''}</div>`:''}
+ ${cs.length||nf?`<div class="msi">${cs.length?`<span class="chip">${IC.cut}${cs.length} placa(s)</span>`:''}${nf?`<span class="chip">${IC.file}${nf} archivo(s)</span>`:''}</div>`:''}</div>`}
 function linesHtml(o){const L=o.lines||[];const C=o.cuts||[];let tu=0,tm=0;L.forEach(l=>{tu+=num(l.uds);tm+=m2(l)});
  const busy=UI.aiBusy===o._id;
- const cards=L.map((l,i)=>{const cs=C.filter(c=>l.id&&c.lid===l.id);const rows=Math.min(14,Math.max(4,String(l.desc||'').split('\n').length+Math.ceil(String(l.desc||'').length/110)));
- return`<div class="mcard" data-l="${i}">
- <div class="mch"><span class="mct">Material ${i+1}${l.code?` · <b>${esc(l.code)}</b>`:''}</span>${m2(l)?`<span class="chip">${m2(l).toFixed(2)} m²</span>`:''}<span class="grow"></span>
+ const cards=L.map((l,i)=>{const cs=C.filter(c=>l.id&&c.lid===l.id);const rows=Math.min(14,Math.max(4,String(l.desc||'').split('\n').length+Math.ceil(String(l.desc||'').length/110)));const k=lkey(o,l,i);const op=LOPEN.has(k);
+ return`<div class="mcard ${op?'open':'shut'}" data-l="${i}" data-k="${esc(k)}">
+ <div class="mch"><button class="ltog" data-a="ltog" title="${op?'Contraer':'Desplegar'}">${op?'▾':'▸'}</button><span class="mct" data-a="ltog">Material ${i+1}${l.code?` · <b>${esc(l.code)}</b>`:''}</span>${m2(l)?`<span class="chip">${m2(l).toFixed(2)} m²</span>`:''}<span class="grow"></span>
  <button class="btn sm" data-a="lai" title="Un solo clic: escribe la descripción desde el código PICTO si está vacía, o detecta el código PICTO y el material desde la descripción; rellena medidas y manda las placas a Cortes" style="color:var(--p);border-color:var(--p)">${IC.ai}Detectar material</button>
  <button class="ib" data-a="lup" title="Subir">${IC.up}</button><button class="ib" data-a="ldown" title="Bajar">${IC.down}</button><button class="ib" data-a="ldup" title="Duplicar">${IC.copy}</button><button class="btn sm r" data-a="ldel">${IC.x}Eliminar</button></div>
+ ${op?'':lineSum(o,l,i,cs)}
  ${fld('Descripción',`<textarea class="fi mdesc" data-lf="desc" rows="${rows}" placeholder="Pega aquí la línea del presupuesto. Ej.: Placa alupanel 3 mm. Rotulación en vinilo polimérico impreso + laminado protector UV. Tamaño: 860 x 75 cm">${esc(l.desc)}</textarea>`)}
 ${(()=>{const dec=l.code?parseCode(l.code):null;const showLam=isLamCode(l.mat)||!!l.lamP;
  return`<div class="mrow1">
@@ -659,7 +668,7 @@ ${(()=>{const dec=l.code?parseCode(l.code):null;const showLam=isLamCode(l.mat)||
  ${S.assets?`<label class="btn sm ghost" style="cursor:pointer">${IC.upl}Adjuntar<input type="file" multiple data-up="files:${esc(l.id||'')}" hidden></label>`:''}<button class="btn sm ghost" data-a="ftgt" data-l="${esc(l.id||'')}" data-gotab="arch">${IC.link}Enlace</button></div>
  <div class="mcuts">${IC.cut}<span class="muted small">Placas a cortar:</span> ${cs.length?cs.map(c=>`<span class="chip" style="background:${cst(c.st).c}22;color:${cst(c.st).c}">${esc(catItem('sop',c.sop)?.ref||c.sopT)}${c.esp?' '+esc(c.esp)+'mm':''} · ${esc(c.w)}×${esc(c.h)} mm × ${esc(c.qty)}${c.st!=='pend'?' · '+esc(cst(c.st).n):''}</span>`).join('')+` <button class="btn sm ghost" data-a="tab" data-t="cut">Ver cortes</button>`:`<span class="muted small">${busy?'detectando…':'ninguna'}</span>`}</div></div>`}).join('');
  return`<div class="mhdr"><b>Materiales del trabajo</b><span class="muted">${L.length} material(es)${tu?` · ${tu} uds`:''}${tm?` · ${tm.toFixed(2)} m²`:''}</span><span class="grow"></span>
- ${L.length>1?`<button class="btn" data-a="laiall" style="border-color:var(--p);color:var(--p)" ${UI.aiBusy?'disabled':''}>${IC.ai}${busy?'Detectando material…':'Detectar material de todos'}</button>`:''}<button class="btn g" data-a="ladd">${IC.plus}Añadir material</button></div>
+ ${L.length>1?`<button class="btn" data-a="laiall" style="border-color:var(--p);color:var(--p)" ${UI.aiBusy?'disabled':''}>${IC.ai}${busy?'Detectando material…':'Detectar material de todos'}</button>`:''}${L.length>1?`<button class="btn sm" data-a="lall1">Desplegar todos</button><button class="btn sm" data-a="lall0">Contraer todos</button>`:''}<button class="btn g" data-a="ladd">${IC.plus}Añadir material</button></div>
  ${busy?'<div class="banner" style="margin-bottom:10px;border-radius:8px">Detectando con IA las placas a cortar… (la primera vez Claude pedirá permiso)</div>':''}
  ${cards||`<div class="mempty"><p>Este trabajo aún no tiene materiales.</p><button class="btn g" data-a="ladd">${IC.plus}Añadir el primer material</button></div>`}
  ${L.length?`<div class="addrow" style="justify-content:center"><button class="btn g" data-a="ladd">${IC.plus}Añadir otro material</button></div>`:''}`}
@@ -682,8 +691,8 @@ function lineChange(id,i,lf,val){const o=getOrder(id);if(!o)return;const L=clone
   if(locked)toast(`${locked} corte(s) de esta línea ya están pedidos o en taller y no se han cambiado: revísalos en Cortes.`,'err')}
  saveOrder(id,patch,`Línea ${i+1} · ${LF[lf]}: ${lf==='mat'||lf==='lam'||lf==='sop'||/P$/.test(lf)?l[lf+'T']:lf==='sup'?l.supT:lf==='code'?l.code+(codeMsg?' ('+codeMsg+')':''):valText(lf,val)}`).then(()=>{if(lf==='desc'&&String(val).trim().length>10)aiCuts(id,[i],true,{[i]:String(val)});else if(lf==='code'&&l.code&&String(l.desc||'').trim())aiCuts(id,[i],true)})}
 function lineAction(id,act,i){const o=getOrder(id);if(!o||!needWrite())return;const L=clone(o.lines||[]);let w='';
- if(act==='ladd'){L.push({id:uid(),ref:'',desc:'',uds:1,w:'',h:'',mat:'',lam:'',sop:'',esp:'',aca:[],inv:false,sup:'',obs:''});w='Línea añadida'}
- else if(act==='ldup'){const nl={...clone(L[i]),id:uid()};L.splice(i+1,0,nl);w=`Línea ${i+1} duplicada`;const cc=(o.cuts||[]).filter(c=>c.lid===L[i].id).map(c=>({...clone(c),id:uid(),lid:nl.id,st:'pend',sup:'',supT:'',dOrd:'',batch:''}));return saveOrder(id,{lines:L,cuts:[...clone(o.cuts||[]),...cc]},w)}
+ if(act==='ladd'){const nid=uid();lopenSet(nid,true);L.push({id:nid,ref:'',desc:'',uds:1,w:'',h:'',mat:'',lam:'',sop:'',esp:'',aca:[],inv:false,sup:'',obs:''});w='Línea añadida'}
+ else if(act==='ldup'){const nl={...clone(L[i]),id:uid()};if(LOPEN.has(lkey(o,L[i],i)))lopenSet(nl.id,true);L.splice(i+1,0,nl);w=`Línea ${i+1} duplicada`;const cc=(o.cuts||[]).filter(c=>c.lid===L[i].id).map(c=>({...clone(c),id:uid(),lid:nl.id,st:'pend',sup:'',supT:'',dOrd:'',batch:''}));return saveOrder(id,{lines:L,cuts:[...clone(o.cuts||[]),...cc]},w)}
  else if(act==='ldel'){const[dl]=L.splice(i,1);w=`Línea ${i+1} eliminada`;const C=(o.cuts||[]).filter(c=>!(dl?.id&&c.lid===dl.id&&c.st==='pend'));return saveOrder(id,{lines:L,cuts:C},w)}
  else if(act==='lup'&&i>0){[L[i-1],L[i]]=[L[i],L[i-1]];w='Líneas reordenadas'}
  else if(act==='ldown'&&i<L.length-1){[L[i+1],L[i]]=[L[i],L[i+1]];w='Líneas reordenadas'}else return;
@@ -1485,9 +1494,9 @@ async function driveSync(id,quiet){if(!driveOn())return quiet?null:toast('Google
   const add=(r?.payload?.files||[]).filter(f=>f.mimeType!=='application/vnd.google-apps.folder'&&!have.has(f.id)).map(f=>({drive:f.id,url:f.viewUrl||`https://drive.google.com/file/d/${f.id}/view`,name:f.title,t:Date.parse(f.createdTime)||Date.now(),by:'',done:false,lid:'',fromDrive:true}));
   if(add.length)await addFiles(id,add,`Traídos de Drive: ${add.map(f=>f.name).join(', ')}`);if(!quiet||add.length)toast(add.length?`${add.length} archivo(s) traído(s) de Drive.`:'No hay archivos nuevos en la carpeta de Drive.',add.length?'ok':'')}
  catch(e){console.warn(e);if(!quiet)toast('Drive: '+mcpMsg(e,GD),'err')}}
-async function autoBackup(force){const d=driveCfg();if(!d.on||!d.backups||!S.mcp||!S.db)return;if(!force&&S.backupT&&Date.now()-S.backupT<7*864e5)return;
+async function autoBackup(force){const d=driveCfg();if(!d.on||!d.backups||!S.mcp||!S.db)return;if(!force&&S.backupT&&Date.now()-S.backupT<20*36e5)return;
  try{const r=await S.db.doc('locks/backup').acquire({holder:S.tab,ttlMs:180000});if(!r.acquired)return}catch{}
- const m=await S.db.doc('meta/backup').get().catch(()=>null);if(!force&&m?.exists&&Date.now()-(+m.data().t||0)<7*864e5)return;
+ const m=await S.db.doc('meta/backup').get().catch(()=>null);if(!force&&m?.exists&&Date.now()-(+m.data().t||0)<20*36e5)return;
  ensureHist();await waitHist();const data=JSON.stringify({app:'PICTO Órdenes',version:1,date:new Date().toISOString(),settings:S.set,catalog:S.cat,counter:S.counter,orders:allOrders().map(o=>({...o})),clients:[...S.clients.values()],suppliers:[...S.sups.values()],products:[...S.prods.values()]});
  const name=`copia_picto_${todayISO()}.json`;
  try{const blob=new Blob([data],{type:'application/json'});if(S.fileArgs===undefined){try{S.fileArgs=!!(await S.mcp.listTools())?.fileArgs}catch{S.fileArgs=false}}const tries=S.fileArgs?[{$file:{data:blob,name,type:'application/json'}},{$file:{data:blob,name:'copia.txt',type:'text/plain'}},{$file:{data:blob,name:'copia.bin',type:'application/octet-stream'}}]:[];if(blob.size<=700*1024)tries.push('inline');
@@ -1565,7 +1574,7 @@ V.ajustes={mount(){this.refresh()},
   <div class="card"><h3>Importación y exportación</h3><div class="addrow"><button class="btn" data-a="xact">${IC.dl}Exportar órdenes activas</button><button class="btn" data-a="xhist">${IC.dl}Exportar historial</button><button class="btn" data-a="iord">${IC.upl}Importar órdenes de la aplicación anterior</button></div>
   <p class="hint">La importación acepta Excel o CSV con columnas como: Nº, Cliente, Trabajo, Salida, Localidad, Diseño, Fase, URG, Fecha salida, Notas, Dirección. Las órdenes en fase final se importan directamente al historial. Los clientes que no existan se crean.</p></div>
   <div class="card"><h3>Copias de seguridad</h3><div class="addrow"><button class="btn p" data-a="bkp">${IC.dl}Descargar copia completa</button>${S.isAdmin?`<label class="btn">${IC.upl}Restaurar copia<input type="file" accept=".json" id="rstIn" hidden></label>`:''}</div>
-  <p class="hint"><b>Última copia:</b> ${S.backupT?fdt(S.backupT):'ninguna todavía'}${driveCfg().on?' · se guarda sola en Drive cada semana':''}.</p>${driveCfg().on?`<div class="addrow"><button class="btn b" data-a="bkpdrive">${IC.upl}Guardar copia en Drive ahora</button>${driveCfg().backupsUrl?`<a class="btn" href="${esc(safeUrl(driveCfg().backupsUrl))}" target="_blank" rel="noopener">${IC.ext}Ver copias en Drive</a>`:''}</div>`:''}<p class="hint" style="display:none"> ${S.backupT?fdt(S.backupT):'ninguna todavía'}.</p><p class="hint">Descarga todo (órdenes, historial, papelera, clientes, proveedores, materiales y ajustes) en un archivo .json. Los archivos adjuntos se conservan en el servidor y la copia guarda sus referencias. Recomendado: una vez por semana.</p></div></div>`;
+  <p class="hint"><b>Última copia:</b> ${S.backupT?fdt(S.backupT):'ninguna todavía'}${driveCfg().on?' · se guarda sola en Drive cada día':''}.</p>${driveCfg().on?`<div class="addrow"><button class="btn b" data-a="bkpdrive">${IC.upl}Guardar copia en Drive ahora</button>${driveCfg().backupsUrl?`<a class="btn" href="${esc(safeUrl(driveCfg().backupsUrl))}" target="_blank" rel="noopener">${IC.ext}Ver copias en Drive</a>`:''}</div>`:''}<p class="hint" style="display:none"> ${S.backupT?fdt(S.backupT):'ninguna todavía'}.</p><p class="hint">Descarga todo (órdenes, historial, papelera, clientes, proveedores, materiales y ajustes) en un archivo .json. Los archivos adjuntos se conservan en el servidor y la copia guarda sus referencias. Recomendado: una vez por semana.</p></div></div>`;
   $('.scrollv',v).scrollTop=sc;
   $('#ntf').onchange=e=>{UI.toasts=e.target.checked;LS.set('toasts',UI.toasts)};
   const li=$('#logoIn');if(li)li.onchange=async()=>{const f=li.files[0];if(!f)return;try{const r=await S.assets.upload(f);saveSettings({logo:r.id});toast('Logotipo actualizado.','ok')}catch(e){toast('No se pudo subir el logotipo.','err')}};

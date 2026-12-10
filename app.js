@@ -70,8 +70,8 @@ const parsePlates=s=>[...String(s||'').matchAll(/(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\
 const platesOf=sop=>parsePlates(catItem('sop',sop)?.plate);
 const colorsOf=sop=>String(catItem('sop',sop)?.cols||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean);
 const CATS=[['mat','Códigos de impresión','Código de impresión'],['lam','Códigos de laminado','Código de laminado'],['sop','Códigos de soporte','Código de soporte'],['aca','Códigos de acabado','Código de acabado']];
-const COLS=[['sel',''],['num','Nº'],['cli','Cliente'],['work','Trabajo'],['out','Salida'],['loc','Localidad'],['des','Diseño'],['phase','Fase'],['urg','URG'],['due','Fecha salida'],['notes','Notas'],['act','Acciones']];
-const COLW={sel:'32px',num:'92px',cli:'15%',work:'',out:'104px',loc:'138px',des:'150px',phase:'184px',urg:'50px',due:'128px',notes:'17%',act:'118px'};
+const COLS=[['sel',''],['num','Nº'],['cli','Cliente'],['work','Trabajo'],['out','Salida'],['loc','Localidad'],['des','Diseño'],['phase','Fase'],['st','Estado'],['urg','URG'],['due','Fecha salida'],['notes','Notas'],['act','Acciones']];
+const COLW={sel:'32px',num:'92px',cli:'11%',work:'',out:'104px',loc:'130px',des:'150px',phase:'150px',st:'72px',urg:'50px',due:'128px',notes:'56px',act:'118px'};
 const FL={'disp.carrier':'Transportista','disp.tracking':'Nº seguimiento','disp.bultos':'Bultos','disp.peso':'Peso','disp.dims':'Dimensiones','disp.date':'Fecha de salida','disp.who':'Persona','disp.notes':'Obs. de salida','disp.cost_ref':'Ref./albarán',gcalCal:'Calendario',num:'Nº orden',cli:'Cliente',work:'Trabajo',out:'Salida',loc:'Localidad',addr:'Dirección',des:'Diseño',phase:'Fase',urg:'Urgente',due:'Fecha salida',notes:'Notas',entry:'Fecha entrada',contact:'Contacto',phone:'Teléfono',email:'Email',mfg:'Obs. fabricación',path:'Ruta servidor',desNotes:'Notas de diseño','inst.ops':'Operarios','inst.bultos':'Bultos','inst.carrier':'Transportista','inst.hour':'Hora'};
 const LF={imp:'Impresión',plate:'Placa',col:'Color',code:'Código',matP:'Material concreto',lamP:'Laminado concreto',sopP:'Plancha concreta',ref:'REF',desc:'Descripción',uds:'Unidades',w:'Ancho',h:'Alto',mat:'Material',lam:'Laminado',sop:'Soporte',esp:'Espesor',aca:'Acabados',inv:'INV',sup:'Proveedor',obs:'Observaciones'};
 
@@ -111,7 +111,7 @@ function ask(msg,ok='Aceptar',danger=false){return new Promise(res=>{const d=$('
  $('p',b).textContent=msg;d.hidden=false;const f=e=>{const r=e.target.closest('[data-r]');if(!r&&e.target!==d)return;d.hidden=true;d.removeEventListener('click',f);res(r?.dataset.r==='1')};d.addEventListener('click',f);setTimeout(()=>$('[data-r="1"]',b).focus(),30)})}
 const P={el:null,anchor:null,onClose:null};
 function popOpen(anchor,html,onClose){const p=$('#pop');popClose();P.anchor=anchor;P.onClose=onClose;p.innerHTML=html;p.hidden=false;popPlace();return p}
-function popPlace(){const p=$('#pop');if(p.hidden||!P.anchor)return;const r=P.anchor.getBoundingClientRect();p.style.minWidth=Math.max(220,r.width)+'px';
+function popPlace(){const p=$('#pop');if(p.hidden||!P.anchor||!P.anchor.isConnected)return;const r=P.anchor.getBoundingClientRect();p.style.minWidth=Math.max(220,r.width)+'px';
  let top=r.bottom+3,left=r.left;const ph=p.offsetHeight,pw=p.offsetWidth;if(top+ph>innerHeight-8)top=Math.max(8,r.top-ph-3);if(left+pw>innerWidth-8)left=innerWidth-pw-8;p.style.top=top+'px';p.style.left=Math.max(8,left)+'px'}
 function popClose(){const p=$('#pop');if(p.hidden)return;p.hidden=true;const f=P.onClose;P.onClose=null;P.anchor=null;f&&f()}
 document.addEventListener('mousedown',e=>{if(!$('#pop').hidden&&!e.target.closest('#pop')&&e.target!==P.anchor&&!e.target.closest('[data-combo]'))popClose()});
@@ -213,7 +213,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.10-4';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.10-5';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
@@ -314,10 +314,11 @@ function rowHtml(o,alt){const ph=phaseOf(o.phase),ds=dsOf(o.des),ot=outOf(o.out)
 <td class="c-out"><select class="cell" data-f="out">${opts(outs(),o.out)}</select></td>
 <td class="c-loc"><span class="duo"><input class="cell" data-f="loc" list="dl-locs" value="${esc(o.loc)}" ${ot&&!ot.loc?'disabled':''} placeholder="${ot&&!ot.loc?'':'Localidad…'}"><button class="pin ${o.addr?'on':''}" data-a="addr" ${ot&&!ot.loc?'disabled':''} title="${esc(o.addr||'Añadir dirección')}">${IC.pin}</button></span></td>
 <td class="c-des"><span class="duo"><select class="dpill" data-f="des" style="--c:${esc(ds?.bg||'#eee')};--t:${esc(ds?.fg||'#333')}">${opts(dstates(),o.des)}</select><button class="dlb ${files.length?'on':''} ${pendF?'pend':''}" data-a="files" title="${files.length?files.length+' archivo(s)/enlace(s)'+(pendF?' · pendientes de descargar':''):'Añadir archivos o enlaces'}">${IC.dl}</button></span></td>
-<td class="c-phase"><span class="duo"><select class="pill" data-f="phase" style="--c:${esc(ph?.color||'#999')}">${phOpts}</select>${dispBtn(o)}${ph?.final&&!dispPending(o)?`<button class="conf" data-a="finish" title="Terminada: pasar a Pendiente de facturar">${IC.check}</button>`:''}</span></td>
+<td class="c-phase"><select class="pill" data-f="phase" style="--c:${esc(ph?.color||'#999')}">${phOpts}</select></td>
+<td class="c-st"><span class="stw">${dispBtn(o)}${ph?.final&&!dispPending(o)?`<button class="conf" data-a="finish" title="Terminada: pasar a Pendiente de facturar">${IC.check}</button>`:''}</span></td>
 <td class="c-urg"><button class="urg ${o.urg?'on':''}" data-a="urg" title="Marcar/desmarcar urgente">URG</button></td>
 <td class="c-due"><input type="date" class="cell ${isOver(o)?'over':''}" data-f="due" value="${esc(o.due||'')}" title="${isOver(o)?'Fecha vencida':''}"></td>
-<td class="c-notes"><textarea class="cell" data-f="notes" rows="1" placeholder="Añadir nota..." title="${esc(o.notes)}">${esc(o.notes)}</textarea></td>
+<td class="c-notes"><button class="nbtn ${String(o.notes||'').trim()?'on':''}" data-a="notes" title="${String(o.notes||'').trim()?esc(o.notes):'Añadir nota'}">${IC.doc}${String(o.notes||'').trim()?'<i></i>':''}</button></td>
 <td class="c-act"><span class="acts"><button class="b-ord" data-a="open" title="Abrir ficha">${IC.doc}Orden</button><button class="b-del" data-a="trash" title="Mover a la papelera">${IC.trash}</button></span></td>${mobRow(o)}</tr>`}
 function mobRow(o){const ph=phaseOf(o.phase),ds=dsOf(o.des),ot=outOf(o.out);const m=modeOf(o);const dp=dispPending(o);const pc=(o.cuts||[]).filter(c=>c.st==='pend').length,pp=(o.peds||[]).filter(p=>p.st!=='rec').length,nf=(o.files||[]).length;
  return`<td class="c-mob" data-a="msheet"><div class="mr1"><b class="mnum">${esc(o.num)}</b><span class="mcli">${esc(o.cli||'Sin cliente')}</span>${csubTag(o,1)}${o.urg?'<span class="murg">URG</span>':''}<span class="mdue ${isOver(o)?'over':''}">${o.due?fdate(o.due).slice(0,5):''}</span></div>
@@ -367,12 +368,12 @@ V.ordenes={mount(){const F=UI.F;
  visible:[],
  refresh(){const tb=$('#grid tbody');if(!tb)return;const act=[...S.orders.values()].filter(o=>o.status==='active');const list=act.filter(passF).sort(sorter());this.visible=list;
   for(const id of[...UI.sel])if(!S.orders.get(id)||S.orders.get(id).status!=='active')UI.sel.delete(id);
-  let h='';if(!S.ready&&!act.length)h=`<tr><td colspan="12" class="empty">Cargando órdenes…</td></tr>`;
-  else if(!list.length)h=`<tr><td colspan="12" class="empty">${act.length?'Ninguna orden coincide con los filtros.':'Todavía no hay órdenes activas. Pulsa «Nueva orden» para crear la primera.'}</td></tr>`;
+  let h='';if(!S.ready&&!act.length)h=`<tr><td colspan="${COLS.length}" class="empty">Cargando órdenes…</td></tr>`;
+  else if(!list.length)h=`<tr><td colspan="${COLS.length}" class="empty">${act.length?'Ninguna orden coincide con los filtros.':'Todavía no hay órdenes activas. Pulsa «Nueva orden» para crear la primera.'}</td></tr>`;
   else if(UI.group){const groups=[...phases().map(p=>({p,l:[]})),{p:{id:'__',name:'Sin fase',color:'#999'},l:[]}];
    for(const o of list){(groups.find(g=>g.p.id===o.phase)||groups[groups.length-1]).l.push(o)}
    for(const g of groups){if(!g.l.length)continue;const cl=UI.closed.has(g.p.id);
-    h+=`<tr class="gh ${cl?'closed':''}" data-grp="${esc(g.p.id)}" style="--gc:${esc(g.p.color)}"><td colspan="12"><span class="car">▾</span> ${esc(g.p.name)}<span class="gn">${g.l.length}</span></td></tr>`;
+    h+=`<tr class="gh ${cl?'closed':''}" data-grp="${esc(g.p.id)}" style="--gc:${esc(g.p.color)}"><td colspan="${COLS.length}"><span class="car">▾</span> ${esc(g.p.name)}<span class="gn">${g.l.length}</span></td></tr>`;
     if(!cl)h+=g.l.map((o,i)=>rowHtml(o,i%2)).join('')}}
   else h=list.map((o,i)=>rowHtml(o,i%2)).join('');
   tb.innerHTML=h;
@@ -432,6 +433,11 @@ document.addEventListener('click',async e=>{const t=e.target;
  case 'sel':UI.sel[a.checked?'add':'delete'](id);V.ordenes.refresh();return;
  case 'new':openNew();return;
  case 'msheet':openSheet(id);return;
+ case 'notes':{const o=getOrder(id);if(!o)return;const orig=o.notes||'';const pop=popOpen(a,`<div class="npop"><div class="nph"><b>Notas · orden ${esc(o.num)}</b><span class="muted small">${esc(o.cli||'')}</span></div><textarea id="npTa" rows="6" placeholder="Escribe una nota para esta orden…">${esc(orig)}</textarea><div class="addrow"><button class="btn sm" data-np="0">Cerrar</button><button class="btn sm p" data-np="1">${IC.check}Guardar</button></div></div>`,
+  ()=>{const v=($('#npTa')?.value??orig);if(v!==orig&&getOrder(id))handleOrderField(id,'notes',v)});
+  const ta=$('#npTa');setTimeout(()=>{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)},20);
+  pop.onclick=e=>{const b=e.target.closest('[data-np]');if(!b)return;if(b.dataset.np==='0')ta.value=orig;popClose()};
+  ta.onkeydown=e=>{if(e.key==='Escape'){ta.value=orig;popClose()}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))popClose()};return}
  case 'mph':case 'mdes':case 'mout':{const f={mph:'phase',mdes:'des',mout:'out'}[act];if(getOrder(id)?.[f]!==a.dataset.v)handleOrderField(id,f,a.dataset.v);return}
  case 'urg':{const o=getOrder(id);if(o&&needWrite())saveOrder(id,{urg:!o.urg},'Urgente: '+(o.urg?'No':'Sí'));return}
  case 'open':openOrder(id);return;

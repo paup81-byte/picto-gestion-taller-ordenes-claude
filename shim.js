@@ -21,7 +21,13 @@ const st=document.createElement('style');st.textContent=`#fbgate{position:fixed;
 #fbgate .fblogo b{font-size:34px;color:#7351B5;letter-spacing:.02em}#fbgate .fblogo small{display:block;color:#888;margin-top:-4px;font-size:14px;letter-spacing:.2em;text-transform:uppercase}
 #fbgate p{color:#555;font-size:15px;line-height:1.4}#fbgate button{margin-top:10px;background:#7351B5;color:#fff;border:0;border-radius:8px;padding:11px 20px;font:600 16px inherit;cursor:pointer;font-family:inherit}
 #fbgate button.sec{background:#eee;color:#333;margin-left:6px}#fbgate .err{color:#E53935;font-weight:600}
-.gchip{margin-right:8px;font-size:12.5px;border:1px solid #FB8C00;color:#FB8C00;background:#fff;border-radius:14px;padding:3px 10px;cursor:pointer;font-family:inherit}.gchip.ok{border-color:#43A047;color:#43A047}`;
+.gchip{margin-right:8px;font-size:12.5px;border:1px solid #FB8C00;color:#FB8C00;background:#fff;border-radius:14px;padding:3px 10px;cursor:pointer;font-family:inherit}.gchip.ok{border-color:#43A047;color:#43A047}
+.gchip.blink{animation:gblink 1s ease-in-out 6;box-shadow:0 0 0 3px rgba(251,140,0,.35)}@keyframes gblink{50%{background:#FB8C00;color:#fff}}
+#gremind{position:fixed;inset:0;z-index:9000;background:rgba(30,20,50,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:'Barlow Semi Condensed',sans-serif}
+#gremind .grbox{background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:26px 28px;max-width:400px;width:100%;text-align:center}
+#gremind .grg{width:52px;height:52px;border-radius:50%;border:2px solid #FB8C00;color:#FB8C00;font-weight:800;font-size:26px;display:grid;place-items:center;margin:0 auto 8px}
+#gremind h3{margin:4px 0 8px;font-size:22px;color:#333}#gremind p{color:#555;font-size:15px;line-height:1.4;margin:6px 0}#gremind .grsm{font-size:14px;color:#777}
+#gremind .grbtn{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}#gremind button{background:#7351B5;color:#fff;border:0;border-radius:8px;padding:11px 18px;font:600 16px inherit;font-family:inherit;cursor:pointer}#gremind button.sec{background:#eee;color:#333}`;
 document.head.appendChild(st);
 
 if(!CFG.firebase||!CFG.firebase.apiKey){gate('<p class="err">Falta configurar la aplicación (config.js).</p>');return}
@@ -60,10 +66,16 @@ function askToken(prompt){const c=tokenClient();if(!c)return Promise.reject({cod
 const tokOk=()=>TOK&&Date.now()<TOKexp;
 async function token(){if(tokOk())return TOK;throw{code:'needs_reauth',message:'Pulsa «Conectar Google» arriba'}}
 // con cada clic del usuario renovamos el permiso si está a punto de caducar (los navegadores solo dejan abrir la ventana tras un clic)
-let HAD=!!TOK;document.addEventListener('click',e=>{if(!ME||!HAD||e.target.closest?.('#fbgate,#gchip'))return;if(!tokOk()||TOKexp-Date.now()<5*60000)askToken('').catch(()=>{})},true);
+let HAD=!!TOK;document.addEventListener('click',e=>{if(!ME||!HAD||e.target.closest?.('#fbgate,#gchip,#gremind'))return;if(!tokOk()||TOKexp-Date.now()<5*60000)askToken('').catch(()=>{})},true);
 function chip(){const me=$('#me');if(!me)return;let c=$('#gchip');if(!c){c=document.createElement('button');c.id='gchip';c.className='gchip';me.parentNode.insertBefore(c,me);c.onclick=()=>askToken(tokOk()?'':'consent').then(()=>toastG('Google conectado: Drive, Calendar y Gmail.')).catch(()=>{})}
  c.classList.toggle('ok',tokOk());c.textContent=tokOk()?'Google conectado':'Conectar Google';c.title='Permiso para usar tu Drive, Calendar y Gmail desde la web'}
 setInterval(chip,30000);
+/* aviso al abrir: si Google no está conectado, ventanita recordando pulsar el botón */
+function gRemind(){if(tokOk()||$('#gremind')||$('#fbgate'))return;const w=document.createElement('div');w.id='gremind';
+ w.innerHTML=`<div class="grbox"><div class="grg">G</div><h3>Conecta Google</h3><p>Google no está conectado en este dispositivo. Sin conectarlo no se guardan los archivos en Drive, no se actualiza el calendario ni se envían los avisos por email.</p><p class="grsm">Pulsa <b>«Conectar Google»</b> (arriba a la derecha; en el móvil, el círculo <b>G</b>).</p><div class="grbtn"><button id="grOk">Conectar Google ahora</button><button id="grNo" class="sec">Más tarde</button></div></div>`;
+ document.body.appendChild(w);const close=()=>w.remove();
+ $('#grNo').onclick=close;w.onclick=e=>{if(e.target===w)close()};
+ $('#grOk').onclick=()=>{close();askToken('').then(()=>toastG('Google conectado: Drive, Calendar y Gmail.')).catch(()=>{const c=$('#gchip');if(c){c.classList.add('blink');setTimeout(()=>c.classList.remove('blink'),6000)}})}}
 function toastG(m){const t=$('#toasts');if(!t)return;const d=document.createElement('div');d.className='toast ok';d.textContent=m;t.appendChild(d);setTimeout(()=>d.remove(),4000)}
 
 async function gfetch(url,opt={},retry=true){const t=await token();const r=await fetch(url,{...opt,headers:{Authorization:'Bearer '+t,...(opt.headers||{})}});
@@ -134,6 +146,6 @@ auth.onAuthStateChanged(async u=>{if(!u){login();return}
  catch(e){if(email!==ADMIN){gate(`<p class="err">La cuenta ${esc(email)} no tiene acceso.</p><p>Pide al administrador (${esc(ADMIN)}) que la autorice en Ajustes › Usuarios autorizados.</p><button id="fbout" class="sec">Usar otra cuenta</button>`);$('#fbout').onclick=()=>auth.signOut();return}}
  try{const ai=await fs.doc('config/ai').get();if(ai.exists)AI={key:'',model:'',...ai.data()}}catch{}
  try{await fs.doc('users/'+email).set({name:ME.name,photo:ME.photo,last:Date.now()},{merge:true})}catch{}
- gateOff();readyRes();setTimeout(chip,800);
+ gateOff();readyRes();setTimeout(chip,800);setTimeout(gRemind,1800);
  const me=$('#me');if(me){me.style.cursor='pointer';me.title='Pulsa para cerrar sesión';me.addEventListener('click',()=>{if(confirm(`¿Cerrar la sesión de ${email}?`))window.PICTO_ACCESS.signOut()})}});
 })();

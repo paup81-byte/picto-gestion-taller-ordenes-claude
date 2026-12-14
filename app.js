@@ -213,7 +213,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.11-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.14-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
@@ -617,7 +617,7 @@ function parseCode(str){const s=String(str||'').toUpperCase().replace(/[^A-Z0-9]
   for(const c of cand){const v={parts:c.part?[...best[i].parts,c.part]:best[i].parts,bad:best[i].bad+c.bad,junk:c.part?best[i].junk:(best[i].junk||'')+s[i]};const cur=best[c.next];
    if(!cur||v.bad<cur.bad||(v.bad===cur.bad&&v.parts.length<cur.parts.length))best[c.next]=v}}
  return best[s.length]||{parts:[],bad:s.length,junk:s}}
-function sopInfo(l){const it=catItem('sop',l.sop);if(!l.sop)return'<div class="sinfo muted small">Elige el código o escríbelo arriba (A3, P5, M3, MI8…)</div>';
+function sopInfo(l){const it=catItem('sop',l.sop);if(!l.sop)return'<div class="sinfo muted small">Escribe el código o parte de él (p. ej. «3» → A3, M3…) y elige en la lista</div>';
  const th=(it?.thick||[]).map(String);const ps=platesOf(l.sop);const cols=colorsOf(l.sop);const[PW,PH]=plateOf(l.sop,l.plate);
  const plate=ps.length>1?`<select class="cell fi" data-lf="plate">${ps.map(([w,h],i)=>`<option value="${w}x${h}" ${(l.plate?String(l.plate)===w+'x'+h:i===0)?'selected':''}>${w}×${h}</option>`).join('')}</select>`:`<b>${PW}×${PH}</b>`;
  const col=cols.length?`<select class="cell fi" data-lf="col"><option value="">—</option>${cols.map(c=>`<option ${l.col===c?'selected':''}>${esc(c)}</option>`).join('')}${l.col&&!cols.includes(l.col)?`<option selected>${esc(l.col)}</option>`:''}</select>`:'';
@@ -629,6 +629,43 @@ function impSel(l){const items=S.cat.mat.filter(x=>x.active!==false||x.id===l.ma
  return`<select class="cell fi" data-lf="imp"><option value="|">— Sin impresión —</option>${body}${found?'':`<option value="${esc(l.mat)}|${esc(l.matP||'')}" selected>${esc([l.matT,l.matPT].filter(Boolean).join(' · ')||'(eliminado)')}</option>`}</select>`}
 function impInfo(l){if(!l.mat)return'';const vs=variants(l.mat);if(l.matP){const p=S.prods.get(l.matP);return p?`<div class="sinfo"><div><span class="muted small">Proveedor</span><b>${esc(S.sups.get(p.sup)?.name||'—')}</b></div><div><span class="muted small">Ancho bobina</span><b>${num(p.w)?esc(p.w)+' cm':'—'}</b></div></div>`:''}
  return vs.length?`<div class="muted small">${vs.length} material(es) para este código: elige el concreto en el desplegable (↳).</div>`:`<div class="muted small">Sin materiales concretos para este código. Puedes añadirlos en <a href="#mat-mat">Materiales › Impresión</a>.</div>`}
+/* --- buscador predictivo de códigos (Impresión y Soporte) --- */
+const MC={input:null,sel:null,items:[],idx:0,picked:false};
+function mcombo(selHtml,label,ph){return`<div class="mcb"><input class="fi mcbi" data-mcombo="1" value="${esc(label)}" autocomplete="off" spellcheck="false" placeholder="${esc(ph)}">${selHtml.replace('<select ','<select hidden ')}</div>`}
+const impLabel=l=>{if(!l.mat)return'';const it=catItem('mat',l.mat);const p=l.matP?S.prods.get(l.matP):null;return[it?codeTxt(it):l.matT,l.matP?(p?varTxt(p):l.matPT):''].filter(Boolean).join(' · ')};
+const sopLabel=l=>{if(!l.sop)return'';const it=catItem('sop',l.sop);return it?codeTxt(it):(l.sopT||'')};
+const mcAlnum=s=>norm(s).toUpperCase().replace(/[^A-Z0-9]/g,'');
+function mcAll(sel){const out=[];[...sel.options].forEach((o,n)=>{const raw=o.textContent;const sub=/↳/.test(raw);const t=raw.replace(/^[\s ]*↳\s*/,'').trim();
+ out.push({v:o.value,t,sub,n,empty:o.value===''||o.value==='|',grp:o.parentElement?.tagName==='OPTGROUP'?o.parentElement.label:'',ref:t.split(' · ')[0]})});return out}
+function mcList(q){const all=mcAll(MC.sel);q=q.trim();if(!q)return all;const qc=mcAlnum(q),qn=norm(q),ws=qn.split(/\s+/).filter(Boolean);const r=[];
+ for(const x of all){if(x.empty)continue;const rc=mcAlnum(x.ref),tn=norm(x.t+' '+x.grp);let s=-1;
+  if(qc&&rc===qc)s=0;else if(qc&&rc.startsWith(qc))s=1;else if(qc&&rc.includes(qc))s=2;else if(tn.includes(qn))s=3;else if(ws.every(w=>tn.includes(w)))s=4;
+  if(s<0)continue;r.push({...x,s:s+(x.sub?.5:0)})}
+ return r.sort((a,b)=>a.s-b.s||a.n-b.n).slice(0,40)}
+function mcRender(){const inp=MC.input;if(!inp||!MC.sel)return;const q=inp.value===inp.defaultValue?'':inp.value;MC.items=mcList(q);MC.idx=Math.max(0,Math.min(MC.idx,MC.items.length-1));
+ let lastG=null;const html=MC.items.map((x,i)=>{let h='';if(!q&&x.grp!==lastG){lastG=x.grp;if(x.grp)h+=`<div class="pad muted small" style="padding:6px 10px 2px;font-weight:700">${esc(x.grp)}</div>`}
+  return h+`<div class="it ${i===MC.idx?'on':''}" data-mi="${i}" style="${x.sub?'padding-left:24px;':''}${x.empty?'color:var(--mute)':''}">${x.sub?'↳ ':''}${x.empty?esc(x.t):`<b>${esc(x.ref)}</b>${x.t.length>x.ref.length?esc(x.t.slice(x.ref.length)):''}`}${q&&x.grp?`<small>${esc(x.grp)}</small>`:''}</div>`}).join('')
+  ||`<div class="pad muted">Ningún código coincide con «${esc(inp.value.trim())}»</div>`;
+ if($('#pop').hidden||P.anchor!==inp)popOpen(inp,html);else $('#pop').innerHTML=html;popPlace();$('#pop .it.on')?.scrollIntoView({block:'nearest'})}
+function mcPick(x){const inp=MC.input,sel=MC.sel;if(!inp||!sel||!x)return;MC.picked=true;popClose();inp.value=x.empty?'':x.t+'';inp.defaultValue=inp.value;
+ if(sel.value!==x.v){sel.value=x.v;sel.dispatchEvent(new Event('change',{bubbles:true}))}}
+document.addEventListener('focusin',e=>{const i=e.target.closest?.('input[data-mcombo]');if(!i)return;MC.input=i;MC.sel=i.parentElement.querySelector('select');MC.picked=false;
+ const cur=mcAll(MC.sel).findIndex(x=>x.v===MC.sel.value);MC.idx=cur<0?0:cur;i.select();mcRender()});
+document.addEventListener('input',e=>{if(e.target===MC.input){MC.idx=0;MC.picked=false;mcRender()}});
+document.addEventListener('keydown',e=>{if(e.target!==MC.input)return;
+ if(e.key==='Escape'){popClose();MC.input.value=MC.input.defaultValue;MC.input.blur();return}
+ if($('#pop').hidden&&(e.key==='ArrowDown'||e.key==='ArrowUp')){mcRender();e.preventDefault();return}
+ if(e.key==='ArrowDown'){MC.idx=Math.min(MC.idx+1,MC.items.length-1);mcRender();e.preventDefault()}
+ else if(e.key==='ArrowUp'){MC.idx=Math.max(MC.idx-1,0);mcRender();e.preventDefault()}
+ else if(e.key==='Enter'){e.preventDefault();const x=MC.items[MC.idx];if(x)mcPick(x);MC.input.blur()}
+ else if(e.key==='Tab'&&MC.input.value!==MC.input.defaultValue&&MC.items[MC.idx]&&!$('#pop').hidden)mcPick(MC.items[MC.idx])});
+document.addEventListener('mousedown',e=>{const it=e.target.closest('#pop [data-mi]');if(!it||!MC.input)return;e.preventDefault();mcPick(MC.items[+it.dataset.mi]);MC.input.blur()});
+document.addEventListener('focusout',e=>{if(e.target!==MC.input)return;const inp=MC.input,sel=MC.sel;setTimeout(()=>{if(document.activeElement===inp)return;
+ if(P.anchor===inp)popClose();if(!MC.picked&&inp.isConnected&&inp.value!==inp.defaultValue){const t=inp.value.trim();
+  if(!t){const z=mcAll(sel).find(x=>x.empty);if(z){MC.input=inp;MC.sel=sel;mcPick(z)}}
+  else{const qc=mcAlnum(t);const ex=mcAll(sel).find(x=>!x.empty&&!x.sub&&mcAlnum(x.ref)===qc);if(ex){MC.input=inp;MC.sel=sel;mcPick(ex)}else inp.value=inp.defaultValue}}
+ if(MC.input===inp){MC.input=null;MC.sel=null}},150)});
+window.addEventListener('scroll',popPlace,true);
 function lamSel(l){const L=lamProds();const has=!l.lamP||L.some(p=>p._id===l.lamP);
  if(!L.length&&!l.lamP)return`<div class="muted small">Sin laminados dados de alta en <a href="#mat-lam">Materiales › Laminados</a></div>`;
  return`<select class="cell fi" data-lf="lamP"><option value="">— Elegir laminado —</option>${L.map(p=>`<option value="${esc(p._id)}" ${p._id===l.lamP?'selected':''}>${esc(varTxt(p))}</option>`).join('')}${has?'':`<option value="${esc(l.lamP)}" selected>${esc(l.lamPT||'(eliminado)')}</option>`}</select>`}
@@ -661,9 +698,9 @@ ${(()=>{const dec=l.code?parseCode(l.code):null;const showLam=isLamCode(l.mat)||
   <div class="mdec">${dec?dec.parts.map(p=>`<span class="chip">${esc(p.x.ref)} → ${esc(p.x.name)}</span>`).join('')+(dec.junk?`<span class="chip" style="background:var(--redbg);color:var(--red)">«${esc(dec.junk)}» no reconocido</span>`:''):'<span class="muted small">Opcional: si lo dejas vacío, eliges a mano abajo</span>'}</div></div>
  ${fld('Unidades',`<input class="fi" data-lf="uds" type="number" min="0" value="${esc(l.uds??'')}">`)}${fld('Ancho (cm)',`<input class="fi" data-lf="w" type="number" min="0" step="0.1" value="${esc(l.w??'')}" placeholder="Ancho">`)}${fld('Alto (cm)',`<input class="fi" data-lf="h" type="number" min="0" step="0.1" value="${esc(l.h??'')}" placeholder="Alto">`)}</div>
  <div class="msecs">
- <div class="msec"><div class="msh">${IC.roll}Impresión</div>${fld('Código y material',impSel(l))}${impInfo(l)}</div>
+ <div class="msec"><div class="msh">${IC.roll}Impresión</div>${fld('Código y material',mcombo(impSel(l),impLabel(l),'Escribe el código (V, VL, LS…) o elige'))}${impInfo(l)}</div>
  ${showLam?`<div class="msec"><div class="msh">${IC.layers}Laminado</div>${fld('Laminado',lamSel(l))}</div>`:''}
- <div class="msec"><div class="msh">${IC.grid}Soporte</div>${fld('Código de soporte',catSel('sop','sop',l.sop,l.sopT,'— Sin soporte —'))}${sopInfo(l)}</div>
+ <div class="msec"><div class="msh">${IC.grid}Soporte</div>${fld('Código de soporte',mcombo(catSel('sop','sop',l.sop,l.sopT,'— Sin soporte —'),sopLabel(l),'Escribe el código (A3, P5, M3…) o elige'))}${sopInfo(l)}</div>
  </div>
  <div class="mgrid">
  ${fld('Acabados',`<button class="acab fi" data-a="aca" title="${esc(acaText(l))}">${esc(acaText(l))||'<span class="muted">Elegir acabados…</span>'}</button>`,'s2')}

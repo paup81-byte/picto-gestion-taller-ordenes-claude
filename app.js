@@ -213,7 +213,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.14-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.16-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
@@ -570,7 +570,7 @@ function fichaHtml(){const id=M.cur.id,o=getOrder(id);if(!o)return`<div class="m
  else if(tab==='ped')body=pedsHtml(o);
  else if(tab==='cut')body=cutsHtml(o);
  else if(tab==='arch')body=filesHtml(o);
- else if(tab==='inst'){const i=o.inst||{};body=`${ot?.loc?'':'<p class="muted">Esta orden es de tipo «'+esc(ot?.name||'')+'». Cambia el tipo de salida a Entrega o Instalación para que aparezca en la vista de instalaciones.</p>'}<div class="fgrid">
+ else if(tab==='inst'){const i=o.inst||{};body=`${ot?.loc?'':'<p class="muted">Esta orden es de tipo «'+esc(ot?.name||'')+'»: el cliente viene a recogerlo, no hace falta dirección. Aparece igualmente en el calendario de entregas.</p>'}<div class="fgrid">
  ${fld('Fecha',inp('due',o.due,'type="date"'))}${fld('Hora',inp('inst.hour',i.hour,'type="time"'))}${fld('Número de bultos',inp('inst.bultos',i.bultos,'type="number" min="0"'))}${fld('Transportista',inp('inst.carrier',i.carrier))}
  ${fld('Operarios asignados',inp('inst.ops',i.ops,'placeholder="Ej.: Toni, Miquel"'),'s2')}${fld('Localidad',inp('loc',o.loc,'list="dl-locs"'))}${fld('Dirección',inp('addr',o.addr))}
  ${fld('Notas de instalación',`<textarea class="fi" data-f="inst.notes">${esc(i.notes)}</textarea>`,'s4')}</div>`}
@@ -1066,14 +1066,16 @@ V.pedidos={mount(){const t=UI.pt2;const np=pedRows(false).length,nr=pedRows(true
   if(act==='pdhide'){p.hide=true;await saveOrder(id,{peds:Pd},`Recibido quitado de la lista: ${p.desc}`);return this.mount()}}};
 
 /* ================= instalaciones y entregas ================= */
+function outsCal(){const ord=['ent','rec','env','ins'];return outs().slice().sort((a,b)=>{const ia=ord.indexOf(a.id),ib=ord.indexOf(b.id);return(ia<0?99:ia)-(ib<0?99:ib)})}
+const evLbl=o=>esc(o.loc||outOf(o.out)?.name||'');
 V.instalaciones={mount(){const st=UI.inst;if(!st.m)st.m=todayISO().slice(0,7);
  $('#view').innerHTML=`<div class="bar"><button class="btn sm ${st.mode==='list'?'p':''}" data-a="imode" data-m="list">${IC.list}Listado</button><button class="btn sm ${st.mode==='cal'?'p':''}" data-a="imode" data-m="cal">${IC.cal}Calendario</button>
- <select id="ityp"><option value="">Entregas e instalaciones</option>${outs().filter(x=>x.loc).map(x=>`<option value="${esc(x.id)}" ${st.t===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+ <select id="ityp"><option value="">Todos</option>${outsCal().map(x=>`<option value="${esc(x.id)}" ${st.t===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
  ${st.mode==='cal'?`<button class="btn sm" data-a="iprev">${IC.up.replace('M6 15l6-6 6 6','M15 6l-6 6 6 6')}</button><b id="imon" style="min-width:140px;text-align:center"></b><button class="btn sm" data-a="inext">${IC.down.replace('M6 9l6 6 6-6','M9 6l6 6-6 6')}</button><button class="btn sm" data-a="itoday">Hoy</button>`:''}
  <span class="grow"></span><span class="stats" id="istats"></span><button class="btn sm" id="iexp">${IC.dl}Exportar</button></div><div class="scrollv ed" id="ires"></div>`;
  $('#ityp').onchange=e=>{st.t=e.target.value;this.refresh()};$('#iexp').onclick=()=>exportX('instalaciones_picto',this.list().map(o=>({Nº:o.num,Cliente:o.cli,Trabajo:o.work,Tipo:outOf(o.out)?.name,Localidad:o.loc,Dirección:o.addr,Fecha:fdate(o.due),Hora:o.inst?.hour||'',Operarios:o.inst?.ops||'',Bultos:o.inst?.bultos??'',Transportista:o.inst?.carrier||'',Notas:o.notes})));
  this.refresh()},
- list(){const t=UI.inst.t;return[...S.orders.values()].filter(o=>o.status==='active'&&outOf(o.out)?.loc&&(!t||o.out===t))},
+ list(){const t=UI.inst.t;return[...S.orders.values()].filter(o=>o.status==='active'&&outOf(o.out)&&(!t||o.out===t))},
  refresh(){const el=$('#ires');if(!el)return;const st=UI.inst;const list=this.list();
   $('#istats').innerHTML=`<span><b>${list.length}</b> trabajos</span><span class="r"><b>${list.filter(o=>!o.due).length}</b> sin fecha</span>`;
   if(st.mode==='list'){const l=list.slice().sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.inst?.hour||'').localeCompare(b.inst?.hour||''));
@@ -1083,14 +1085,14 @@ V.instalaciones={mount(){const st=UI.inst;if(!st.m)st.m=todayISO().slice(0,7);
    <td><input type="date" class="cell fi ${isOver(o)?'over':''}" data-f="due" value="${esc(o.due)}"></td><td><input type="time" class="cell fi" data-f="inst.hour" value="${esc(i.hour)}"></td><td><input class="cell fi" data-f="notes" value="${esc(o.notes)}" title="${esc(o.notes)}"></td>
    <td><input class="cell fi" data-f="inst.ops" value="${esc(i.ops)}"></td><td><input class="cell fi" type="number" min="0" data-f="inst.bultos" value="${esc(i.bultos)}"></td><td><input class="cell fi" data-f="inst.carrier" value="${esc(i.carrier)}"></td>
    <td><select class="pill" data-f="phase" style="--c:${esc(ph?.color||'#999')}">${opts(phases(),o.phase)}</select></td></tr>`}).join('')}</tbody></table>`
-   :'<div class="empty">No hay entregas ni instalaciones activas.</div>'}
+   :'<div class="empty">No hay entregas, recogidas, envíos ni instalaciones activas.</div>'}
   else{const[y,m]=st.m.split('-').map(Number);const first=new Date(y,m-1,1);const start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
    $('#imon').textContent=first.toLocaleDateString('es-ES',{month:'long',year:'numeric'});const by={};for(const o of list)if(o.due)(by[o.due]=by[o.due]||[]).push(o);
    const tdy=todayISO();let cells='';for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());const iso=d.toISOString().slice(0,10);
     const ev=(by[iso]||[]).sort((a,b)=>(a.inst?.hour||'').localeCompare(b.inst?.hour||''));
-    cells+=`<div class="d ${+iso.slice(5,7)!==m?'out':''} ${iso===tdy?'tod':''}"><div class="dn">${+iso.slice(8)}</div>${ev.map(o=>`<button class="ev" data-id="${esc(o._id)}" data-a="open" style="background:${esc(phaseOf(o.phase)?.color||'#888')}" title="${esc(`${o.num} · ${o.cli} · ${o.work} · ${o.loc}`)}">${o.inst?.hour?esc(o.inst.hour)+' ':''}<b>${esc(o.num)}</b> ${esc(o.cli)} · ${esc(o.loc)}</button>`).join('')}</div>`;if(i>=34&&d.getMonth()!==m-1&&i%7===6)break}
+    cells+=`<div class="d ${+iso.slice(5,7)!==m?'out':''} ${iso===tdy?'tod':''}"><div class="dn">${+iso.slice(8)}</div>${ev.map(o=>`<button class="ev" data-id="${esc(o._id)}" data-a="open" style="background:${esc(phaseOf(o.phase)?.color||'#888')}" title="${esc(`${outOf(o.out)?.name||''} · ${o.num} · ${o.cli} · ${o.work}${o.loc?' · '+o.loc:''}`)}">${o.inst?.hour?esc(o.inst.hour)+' ':''}<b>${esc(o.num)}</b> ${esc(o.cli)} · ${evLbl(o)}</button>`).join('')}</div>`;if(i>=34&&d.getMonth()!==m-1&&i%7===6)break}
    const nod=list.filter(o=>!o.due);
-   el.innerHTML=`<div class="calg">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<div class="dh">${d}</div>`).join('')}${cells}</div>${nod.length?`<h3 style="margin:16px 0 6px">Sin fecha (${nod.length})</h3><div>${nod.map(o=>`<button class="ev" style="display:inline-block;width:auto;margin-right:6px;background:${esc(phaseOf(o.phase)?.color||'#888')}" data-id="${esc(o._id)}" data-a="open"><b>${esc(o.num)}</b> ${esc(o.cli)} · ${esc(o.loc)}</button>`).join('')}</div>`:''}`}},
+   el.innerHTML=`<div class="calg">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<div class="dh">${d}</div>`).join('')}${cells}</div>${nod.length?`<h3 style="margin:16px 0 6px">Sin fecha (${nod.length})</h3><div>${nod.map(o=>`<button class="ev" style="display:inline-block;width:auto;margin-right:6px;background:${esc(phaseOf(o.phase)?.color||'#888')}" data-id="${esc(o._id)}" data-a="open" title="${esc(`${outOf(o.out)?.name||''} · ${o.work}`)}"><b>${esc(o.num)}</b> ${esc(o.cli)} · ${evLbl(o)}</button>`).join('')}</div>`:''}`}},
  click(act,a){const st=UI.inst;if(act==='imode'){st.mode=a.dataset.m;LS.set('instMode',st.mode);this.mount()}
   if(act==='iprev'||act==='inext'){const[y,m]=st.m.split('-').map(Number);const d=new Date(y,m-1+(act==='inext'?1:-1),1);st.m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');this.refresh()}
   if(act==='itoday'){st.m=todayISO().slice(0,7);this.refresh()}}};

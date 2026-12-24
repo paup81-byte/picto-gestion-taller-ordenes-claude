@@ -63,7 +63,7 @@ function tokenClient(){if(tc||!window.google?.accounts?.oauth2||!CFG.googleClien
 try{const s=JSON.parse(sessionStorage.getItem('gtok')||'null');if(s&&s.e>Date.now()){TOK=s.t;TOKexp=s.e}}catch{}
 function askToken(prompt){const c=tokenClient();if(!c)return Promise.reject({code:'server_unavailable',message:'Google no está disponible'});
  if(pending)return pending.p;let res,rej;const p=new Promise((a,b)=>{res=a;rej=b});pending={p,res,rej};c.requestAccessToken({prompt:prompt??''});return p}
-const tokOk=()=>TOK&&Date.now()<TOKexp;window.PICTO_GOK=()=>!!tokOk();
+const tokOk=()=>TOK&&Date.now()<TOKexp;window.PICTO_GOK=()=>!!tokOk();window.PICTO_GASK=()=>askToken('');
 async function token(){if(tokOk())return TOK;throw{code:'needs_reauth',message:'Pulsa «Conectar Google» arriba'}}
 // con cada clic del usuario renovamos el permiso si está a punto de caducar (los navegadores solo dejan abrir la ventana tras un clic)
 let HAD=!!TOK;document.addEventListener('click',e=>{if(!ME||!HAD||e.target.closest?.('#fbgate,#gchip,#gremind'))return;if(!tokOk()||TOKexp-Date.now()<5*60000)askToken('').catch(()=>{})},true);

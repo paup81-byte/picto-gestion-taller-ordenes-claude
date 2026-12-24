@@ -177,6 +177,7 @@ function subErr(e){console.error(e);clearTimeout(loadTimer);if(e?.code==='revoke
 function subscribe(){
  loadTimer=setTimeout(()=>{if(!S.ready){const b=document.createElement('div');b.id='loadban';b.className='banner';b.textContent='No se puede contactar todavía con la base de datos; los datos pueden no estar actualizados.';$('#view').prepend(b)}},10000);
  let first=true;
+ if(window.PICTO_FB){const rdy=()=>{if(S.ready)return;S.db.doc('settings/main').get({source:'server'}).then(()=>{loadedOK({metadata:{fromCache:false}});refresh();gcalPull()}).catch(()=>setTimeout(rdy,5000))};rdy()}
  S.db.collection('orders').where('status','in',['active','trash','bill']).onSnapshot(snap=>{
   loadedOK(snap);const m=new Map();for(const d of snap.docs)m.set(d.id,{...d.data(),_id:d.id});
   if(!first&&UI.toasts){for(const ch of snap.docChanges()){if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites)continue;const o=ch.doc.data();
@@ -213,7 +214,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.24-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.24-2';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
@@ -470,6 +471,7 @@ document.addEventListener('click',async e=>{const t=e.target;
  case 'falldone':return fileAllDone(id);
  case 'ladd2':return addLink(id);
  case 'gcsync':return gcalSync(id,true);
+ case 'gcnow':return gcalNow();
  case 'bkpnow':return backup();
  case 'dsync':return driveSync(id);
  case 'bkphide':LS.set('bkpHide',todayISO());$('#bkpban')?.remove();return;
@@ -1072,7 +1074,7 @@ V.instalaciones={mount(){const st=UI.inst;if(!st.m)st.m=todayISO().slice(0,7);
  $('#view').innerHTML=`<div class="bar"><button class="btn sm ${st.mode==='list'?'p':''}" data-a="imode" data-m="list">${IC.list}Listado</button><button class="btn sm ${st.mode==='cal'?'p':''}" data-a="imode" data-m="cal">${IC.cal}Calendario</button>
  <select id="ityp"><option value="">Todos</option>${outsCal().map(x=>`<option value="${esc(x.id)}" ${st.t===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
  ${st.mode==='cal'?`<button class="btn sm" data-a="iprev">${IC.up.replace('M6 15l6-6 6 6','M15 6l-6 6 6 6')}</button><b id="imon" style="min-width:140px;text-align:center"></b><button class="btn sm" data-a="inext">${IC.down.replace('M6 9l6 6 6-6','M9 6l6 6-6 6')}</button><button class="btn sm" data-a="itoday">Hoy</button>`:''}
- <span class="grow"></span><span class="stats" id="istats"></span><button class="btn sm" id="iexp">${IC.dl}Exportar</button></div><div class="scrollv ed" id="ires"></div>`;
+ <span class="grow"></span><span class="stats" id="istats"></span><button class="btn sm" id="iexp">${IC.dl}Exportar</button></div>${G2?`<div class="bar" style="gap:8px"><button class="btn sm" data-a="gcnow">${IC.cal}Sincronizar ahora</button><span class="small muted" id="gcst"></span></div>`:''}<div class="scrollv ed" id="ires"></div>`;if(G2)gcalStat();
  $('#ityp').onchange=e=>{st.t=e.target.value;this.refresh()};$('#iexp').onclick=()=>exportX('instalaciones_picto',this.list().map(o=>({Nº:o.num,Cliente:o.cli,Trabajo:o.work,Tipo:outOf(o.out)?.name,Localidad:o.loc,Dirección:o.addr,Fecha:fdate(o.due),Hora:o.inst?.hour||'',Operarios:o.inst?.ops||'',Bultos:o.inst?.bultos??'',Transportista:o.inst?.carrier||'',Notas:o.notes})));
  this.refresh()},
  list(){const t=UI.inst.t;return[...S.orders.values()].filter(o=>o.status==='active'&&outOf(o.out)&&(!t||o.out===t))},
@@ -1462,18 +1464,30 @@ async function gcalFromGoogle(id){if(gbusy.has(id))return;gbusy.add(id);
   const n=await gcalApply(o,ev);if(n.due!==n.gev.date)gcalSchedule(id)}
  finally{gbusy.delete(id)}}
 let gpull=false;
-async function gcalPull(){if(!G2||gpull||!S.set.gcal?.on||!S.mcp||!S.ready||S.canWrite===false||!navigator.onLine||!window.PICTO_GOK?.())return;gpull=true;
- try{const ok=new Set();
+let gst={t:0,msg:'',err:false};
+function gcalSay(msg,err){gst={t:Date.now(),msg,err:!!err};gcalStat()}
+function gcalStat(){const e=$('#gcst');if(!e)return;const h=gst.t?new Date(gst.t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';
+ e.textContent=gst.t?`Google Calendar: ${gst.msg} (${h})`:'Google Calendar: sin comprobar todavía';e.style.color=gst.err?'var(--red)':''}
+function gcalWhy(){return!S.set.gcal?.on?'desactivado en Ajustes':!S.mcp?'no disponible':S.canWrite===false?'tu acceso es de solo lectura':!navigator.onLine?'sin conexión a internet':!window.PICTO_GOK?.()?'sin conectar, pulsa «Conectar Google»':!S.ready?'esperando a la base de datos':!gcalAll().length?'no hay calendarios elegidos en Ajustes':''}
+async function gcalNow(){if(!window.PICTO_GOK?.()&&window.PICTO_GASK){try{await window.PICTO_GASK()}catch{}}
+ for(const k in gretry)delete gretry[k];for(let i=0;gpull&&i<40;i++)await sleep(500);for(const k in gsince)delete gsince[k];await gcalPull();toast('Google Calendar: '+gst.msg,gst.err?'err':'ok')}
+async function gcalPull(){if(!G2||gpull)return;const why=gcalWhy();if(why){gcalSay(why,true);return}gpull=true;
+ try{const ok=new Set(),bad=[];let nc=0;
   for(const cal of gcalAll()){const old=Date.now()-25*864e5;const min=Math.max(gsince[cal]||0,old);
    try{const r=(await S.mcp.callTool(GC,'list_events',{calendarId:cal,updatedMin:new Date(min).toISOString()})).payload;ok.add(cal);
     for(const e of r.items){const c=gcache.get(e.id);if(e.status==='cancelled'&&c&&c.status!=='cancelled'&&c.cal!==cal)continue;gcache.set(e.id,{...e,cal})}
     if(r.updated)gsince[cal]=Date.parse(r.updated)-120000}
-   catch(e){if(e?.code==='needs_reauth')return;console.warn('Calendar',cal,e)}}
-  for(const o of[...S.orders.values()]){const g=o.gev;if(!g||!['active','bill'].includes(o.status))continue;const ev=g.id&&gcache.get(g.id);
-   if(ev&&(ev.status==='cancelled'?!g.del:(evDate(ev)!==g.date||ev.cal!==g.cal||g.del))){await gcalFromGoogle(o._id).catch(e=>console.warn(e));continue}
+   catch(e){if(e?.code==='needs_reauth'){gcalSay('sin conectar, pulsa «Conectar Google»',true);return}console.warn('Calendar',cal,e);bad.push(`${calName(cal)}: ${mcpMsg(e,GC)}`)}}
+  const act=[...S.orders.values()].filter(o=>['active','bill'].includes(o.status));
+  for(const o of act){const g=o.gev;if(!g)continue;const ev=g.id&&gcache.get(g.id);
+   if(ev&&(ev.status==='cancelled'?!g.del:(evDate(ev)!==g.date||ev.cal!==g.cal||g.del))){try{await gcalFromGoogle(o._id);nc++}catch(e){console.warn(e);bad.push(`orden ${o.num}: ${mcpMsg(e,GC)}`)}continue}
    // web → Google: cambios que no llegaron a subirse (p. ej. Google estaba sin conectar)
    const w=gcalWanted(o);const pend=g.err||(g.id&&(w?w.date!==g.date||(!g.del&&(w.cal!==g.cal||w.title!==g.title)):!g.del));
-   if(pend&&(!g.id||ok.has(g.cal))&&Date.now()-(gretry[o._id]||0)>6e5){gretry[o._id]=Date.now();await gcalSync(o._id)}}}
+   if(pend&&(!g.id||ok.has(g.cal))&&Date.now()-(gretry[o._id]||0)>6e5){gretry[o._id]=Date.now();await gcalSync(o._id);nc++}}
+  const sin=act.filter(o=>o.status==='active'&&!o.gev?.id&&gcalWanted(o)).map(o=>o.num);
+  if(bad.length)gcalSay('error en '+bad.join(' · '),true);
+  else gcalSay(`al día, ${act.filter(o=>o.gev?.id).length} órdenes enlazadas${nc?`, ${nc} actualizadas`:''}${sin.length?`; sin enlazar: ${sin.join(', ')}`:''}`)}
+ catch(e){console.warn(e);gcalSay('error: '+mcpMsg(e,GC),true)}
  finally{gpull=false}}
 if(G2){setInterval(gcalPull,30000);setTimeout(gcalPull,6000);addEventListener('focus',gcalPull);addEventListener('picto-google',()=>{for(const k in gretry)delete gretry[k];gcalPull()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)gcalPull()})}
 async function gcalSync(id,manual){if(gbusy.has(id)){setTimeout(()=>gcalSync(id,manual),1500);return}gbusy.add(id);try{await gcalPush(id,manual)}finally{gbusy.delete(id)}}

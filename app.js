@@ -214,10 +214,10 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.24-3';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.24-4';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
-   h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+(mornMine()?`<button class="mornre" data-mo="show">${IC.cal}Resumen del día</button>`:'')+`<div class="appv">Versión ${APPV}</div>`}
+   h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+(window.PICTO_FB?`<button class="mornre" data-mo="show">${IC.cal}Resumen del día</button>`:'')+`<div class="appv">Versión ${APPV}</div>`}
 
 /* ================= router ================= */
 const V={};
@@ -1151,17 +1151,20 @@ function mornDraw(){const w=$('#morn');if(!w||!mornA)return;const{t,days,tiles}=
 function mornShow(a){mornA=a;let w=$('#morn');if(!w){w=document.createElement('div');w.id='morn';document.body.appendChild(w)}mornDraw();$('footer .btn',w).focus({preventScroll:true})}
 function mornClose(){if(!mornA)return;mornA=null;$('#morn')?.remove();if(mornMine())LS.set(mornKey(),todayISO())}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mo]');if(!b)return;const m=b.dataset.mo;
- if(m==='show'){document.body.classList.remove('mside');const u=mornMine();if(u)mornShow(u.a)}
+ if(m==='show'){document.body.classList.remove('mside');mornShow(mornMine()?.a||mornDef())}
  if(m==='close')mornClose();if(m==='go'){mornClose();location.hash='#'+b.dataset.go}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mornA&&!M.cur&&$('#dlg').hidden)mornClose()});
-function mornCard(){const c=mornCfg();const A=window.PICTO_ACCESS,acc=A.get();const ok=new Set([A.admin,...(acc.emails||[]),...(acc.admins||[])].map(x=>String(x).toLowerCase()));const miss=c.users.filter(u=>!ok.has(u.e));
+let mornU=null;// cuentas que han entrado alguna vez: correo → nombre
+async function mornLoadU(){if(mornU)return;mornU={};try{const q=await S.db.collection('users').get();for(const d of q.docs)mornU[d.id.toLowerCase()]=d.data().name||'';V.ajustes.refresh()}catch(e){console.warn(e);mornU=null}}
+function mornCard(){const c=mornCfg();if(!mornU&&S.db)mornLoadU();const names=mornU||{},loaded=Object.keys(names).length>0;const A=window.PICTO_ACCESS,acc=A.get();const ok=new Set([A.admin,...(acc.emails||[]),...(acc.admins||[])].map(x=>String(x).toLowerCase()));const miss=c.users.filter(u=>!ok.has(u.e)),never=loaded?c.users.filter(u=>ok.has(u.e)&&!(u.e in names)):[];const free=[...ok].filter(x=>x&&!c.users.some(u=>u.e===x)).sort();
  return`<div class="card"><h3>Aviso de la mañana</h3><label class="chk"><input type="checkbox" data-s="morn.on" ${c.on?'checked':''}> Mostrar el resumen del día al abrir la web por la mañana</label>
- <p class="hint">Sale una vez al día a cada persona en cada ordenador o móvil, la primera vez que abre la web dentro de este horario. Solo enseña la semana en curso, hasta el domingo.</p>
+ <p class="hint">Sale una vez al día a cada persona en cada ordenador o móvil, la primera vez que abre la web dentro de este horario. Solo enseña la semana en curso, hasta el domingo. El botón «Resumen del día» del menú lo tienen todos los usuarios.</p>
  <div class="fgrid" style="max-width:420px;grid-template-columns:1fr 1fr">${fld('Desde las',`<input class="fi" type="time" data-s="morn.from" value="${esc(c.from)}">`)}${fld('Hasta las',`<input class="fi" type="time" data-s="morn.to" value="${esc(c.to)}">`)}</div>
- <p style="margin:12px 0 6px"><b>Qué avisos y a quién</b></p><div style="overflow:auto"><table class="t" style="width:auto;min-width:${320+c.users.length*170}px"><thead><tr><th style="width:320px">Aviso</th>${c.users.map((u,i)=>`<th style="width:170px;text-align:center;white-space:normal;overflow-wrap:anywhere">${esc(u.e)} <button class="btn sm ghost" data-a="morndel" data-i="${i}" title="Quitar a esta persona" style="color:#fff;background:none;border:0;padding:0 3px">${IC.x}</button></th>`).join('')}</tr></thead><tbody>
+ <p style="margin:12px 0 6px"><b>Qué avisos y a quién</b></p><div style="overflow:auto"><table class="t" style="width:auto;min-width:${320+c.users.length*170}px"><thead><tr><th style="width:320px">Aviso</th>${c.users.map((u,i)=>`<th style="width:170px;text-align:center;white-space:normal;overflow-wrap:anywhere">${names[u.e]&&names[u.e]!==u.e?esc(names[u.e])+'<br>':''}${esc(u.e)} <button class="btn sm ghost" data-a="morndel" data-i="${i}" title="Quitar a esta persona" style="color:#fff;background:none;border:0;padding:0 3px">${IC.x}</button></th>`).join('')}</tr></thead><tbody>
  ${MORN.map(([k,l,d])=>`<tr><td><b>${esc(l)}</b><div class="muted small">${esc(d)}</div></td>${c.users.map((u,i)=>`<td class="c"><input type="checkbox" aria-label="${esc(l+' para '+u.e)}" data-s="morn.u.${i}.${k}" ${u.a[k]?'checked':''} style="width:18px;height:18px;accent-color:var(--p)"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
  ${miss.length?`<p style="color:var(--red)"><b>Ojo:</b> ${miss.map(u=>esc(u.e)).join(', ')} no está en «Usuarios autorizados», así que no puede entrar ni ver el aviso. Tiene que ser el mismo correo con el que esa persona entra en la web.</p>`:''}
- <div class="addrow"><input class="fi" id="mornNew" type="email" list="mornDl" placeholder="Correo con el que entra en la web" style="max-width:320px"><datalist id="mornDl">${[...ok].filter(x=>x&&!c.users.some(u=>u.e===x)).map(x=>`<option value="${esc(x)}">`).join('')}</datalist><button class="btn" data-a="mornadd">${IC.plus}Añadir persona</button><button class="btn p" data-a="mornsee">Ver cómo queda</button></div></div>`}
+ ${never.length?`<p style="color:var(--red)"><b>Ojo:</b> con ${never.map(u=>esc(u.e)).join(', ')} no ha entrado nadie todavía. Comprueba con qué correo entra esa persona y elígelo en la lista.</p>`:''}
+ <div class="addrow"><select class="fi" id="mornNew" style="max-width:420px"><option value="">Elige una persona…</option>${free.map(x=>`<option value="${esc(x)}">${esc(names[x]&&names[x]!==x?`${names[x]} · ${x}`:x)}${loaded&&!(x in names)?' (no ha entrado nunca)':''}</option>`).join('')}</select><button class="btn" data-a="mornadd">${IC.plus}Añadir persona</button><button class="btn p" data-a="mornsee">Ver cómo queda</button></div></div>`}
 
 /* ================= optimización de corte ================= */
 function pack(W,H,pieces,kerf,margin,rot){const BW=W-2*margin+kerf,BH=H-2*margin+kerf;const items=[],bad=[];
@@ -1773,7 +1776,7 @@ V.ajustes={mount(){this.refresh()},
   if(act==='bkp')backup();
   if(act==='bkpdrive')autoBackup(true);
   if(act==='gcload')gcalLoadCals();
-  if(act==='mornadd'){const e=parseMails($('#mornNew').value.toLowerCase());if(!e.length)return toast('Escribe un correo válido.','err');const c=clone(mornCfg());for(const x of e)if(!c.users.some(u=>u.e===x))c.users.push({e:x,a:mornDef()});saveSettings({morning:c});$('#mornNew').value='';document.activeElement?.blur?.();this.refresh()}
+  if(act==='mornadd'){const e=parseMails($('#mornNew').value.toLowerCase());if(!e.length)return toast('Elige una persona de la lista.','err');const c=clone(mornCfg());for(const x of e)if(!c.users.some(u=>u.e===x))c.users.push({e:x,a:mornDef()});saveSettings({morning:c});$('#mornNew').value='';document.activeElement?.blur?.();this.refresh()}
   if(act==='morndel'){const c=clone(mornCfg());const u=c.users[i];if(u)ask(`¿Quitar a ${u.e} del aviso de la mañana?`,'Quitar',true).then(ok=>{if(ok){c.users.splice(i,1);saveSettings({morning:c})}})}
   if(act==='mornsee')mornShow(mornMine()?.a||mornDef());
   if(act==='mailtest')sendMail(a.dataset.ev,null,{},true);

@@ -213,7 +213,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.16-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.24-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
@@ -1090,12 +1090,20 @@ V.instalaciones={mount(){const st=UI.inst;if(!st.m)st.m=todayISO().slice(0,7);
    $('#imon').textContent=first.toLocaleDateString('es-ES',{month:'long',year:'numeric'});const by={};for(const o of list)if(o.due)(by[o.due]=by[o.due]||[]).push(o);
    const tdy=todayISO();let cells='';for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());const iso=d.toISOString().slice(0,10);
     const ev=(by[iso]||[]).sort((a,b)=>(a.inst?.hour||'').localeCompare(b.inst?.hour||''));
-    cells+=`<div class="d ${+iso.slice(5,7)!==m?'out':''} ${iso===tdy?'tod':''}"><div class="dn">${+iso.slice(8)}</div>${ev.map(o=>`<button class="ev" data-id="${esc(o._id)}" data-a="open" style="background:${esc(phaseOf(o.phase)?.color||'#888')}" title="${esc(`${outOf(o.out)?.name||''} · ${o.num} · ${o.cli} · ${o.work}${o.loc?' · '+o.loc:''}`)}">${o.inst?.hour?esc(o.inst.hour)+' ':''}<b>${esc(o.num)}</b> ${esc(o.cli)} · ${evLbl(o)}</button>`).join('')}</div>`;if(i>=34&&d.getMonth()!==m-1&&i%7===6)break}
+    cells+=`<div class="d ${+iso.slice(5,7)!==m?'out':''} ${iso===tdy?'tod':''}" data-day="${iso}"><div class="dn">${+iso.slice(8)}</div>${ev.map(o=>`<button class="ev" draggable="true" data-id="${esc(o._id)}" data-a="open" style="background:${esc(phaseOf(o.phase)?.color||'#888')}" title="${esc(`${outOf(o.out)?.name||''} · ${o.num} · ${o.cli} · ${o.work}${o.loc?' · '+o.loc:''}`)}">${o.inst?.hour?esc(o.inst.hour)+' ':''}<b>${esc(o.num)}</b> ${esc(o.cli)} · ${evLbl(o)}</button>`).join('')}</div>`;if(i>=34&&d.getMonth()!==m-1&&i%7===6)break}
    const nod=list.filter(o=>!o.due);
-   el.innerHTML=`<div class="calg">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<div class="dh">${d}</div>`).join('')}${cells}</div>${nod.length?`<h3 style="margin:16px 0 6px">Sin fecha (${nod.length})</h3><div>${nod.map(o=>`<button class="ev" style="display:inline-block;width:auto;margin-right:6px;background:${esc(phaseOf(o.phase)?.color||'#888')}" data-id="${esc(o._id)}" data-a="open" title="${esc(`${outOf(o.out)?.name||''} · ${o.work}`)}"><b>${esc(o.num)}</b> ${esc(o.cli)} · ${evLbl(o)}</button>`).join('')}</div>`:''}`}},
+   el.innerHTML=`<div class="calg">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<div class="dh">${d}</div>`).join('')}${cells}</div>${nod.length?`<h3 style="margin:16px 0 6px">Sin fecha (${nod.length})</h3><div>${nod.map(o=>`<button class="ev" draggable="true" style="display:inline-block;width:auto;margin-right:6px;background:${esc(phaseOf(o.phase)?.color||'#888')}" data-id="${esc(o._id)}" data-a="open" title="${esc(`${outOf(o.out)?.name||''} · ${o.work}`)}"><b>${esc(o.num)}</b> ${esc(o.cli)} · ${evLbl(o)}</button>`).join('')}</div>`:''}`}},
  click(act,a){const st=UI.inst;if(act==='imode'){st.mode=a.dataset.m;LS.set('instMode',st.mode);this.mount()}
   if(act==='iprev'||act==='inext'){const[y,m]=st.m.split('-').map(Number);const d=new Date(y,m-1+(act==='inext'?1:-1),1);st.m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');this.refresh()}
   if(act==='itoday'){st.m=todayISO().slice(0,7);this.refresh()}}};
+
+// arrastrar una orden a otro día del calendario (también desde «Sin fecha»)
+let evDrag=null;const dayOff=()=>$$('.calg .drop').forEach(x=>x.classList.remove('drop'));
+document.addEventListener('dragstart',e=>{const b=e.target.closest?.('.ev[data-id]');evDrag=b?b.dataset.id:null;if(b){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',b.textContent)}});
+document.addEventListener('dragend',()=>{evDrag=null;dayOff()});
+document.addEventListener('dragover',e=>{if(!evDrag)return;const d=e.target.closest?.('[data-day]');if(!d){dayOff();return}e.preventDefault();if(!d.classList.contains('drop')){dayOff();d.classList.add('drop')}});
+document.addEventListener('drop',e=>{const id=evDrag,d=e.target.closest?.('[data-day]');if(!id)return;evDrag=null;dayOff();if(!d)return;e.preventDefault();const o=getOrder(id),day=d.dataset.day;if(!o||o.due===day||!needWrite())return;
+ saveOrder(id,{due:day},`Fecha salida: ${fdate(o.due)||'(vacía)'} → ${fdate(day)}`);toast(`Orden ${o.num} pasada al ${fdate(day)}.`,'ok')});
 
 /* ================= optimización de corte ================= */
 function pack(W,H,pieces,kerf,margin,rot){const BW=W-2*margin+kerf,BH=H-2*margin+kerf;const items=[],bad=[];
@@ -1420,23 +1428,79 @@ function findId(p){if(!p||typeof p!=='object')return null;if(typeof p.id==='stri
 function mcpMsg(e,srv){const c=e?.code;if(window.PICTO_FB&&(c==='needs_reauth'||c==='server_not_connected'))return 'pulsa «Conectar Google» arriba a la derecha y vuelve a intentarlo';return c==='needs_reauth'?`vuelve a conectar ${srv} en Claude › Ajustes › Conectores`:c==='server_not_connected'?`conecta ${srv} en Claude › Ajustes › Conectores`:c==='not_in_manifest'||c==='approval_required'?`falta tu permiso para que la página use ${srv}`:c==='selection_required'?`elige qué cuenta de ${srv} usar`:c==='tool_error'?String(e.message||'error de Google').slice(0,160):c==='server_unavailable'?`${srv} no responde, inténtalo en un momento`:(c||e?.message||'error')}
 function gcalSchedule(id){if(!S.set.gcal?.on)return;clearTimeout(gtimers[id]);gtimers[id]=setTimeout(()=>gcalSync(id),1200)}
 const rawSave=(id,patch)=>enqueue('orders/'+id,()=>S.db.doc('orders/'+id).update(patch));
-async function gcalSync(id,manual){const o=getOrder(id);if(!o)return;const want=gcalWanted(o);const cur=o.gev?.id?o.gev:null;
+/* --- sincronización en los dos sentidos (web propia) ---
+   o.gev.date / o.gev.cal = lo último que quedó igual en los dos sitios. Comparando con eso se sabe quién ha cambiado. */
+const GTZ='Europe/Madrid',G2=!!window.PICTO_FB,gbusy=new Set(),gcache=new Map(),gsince={},gretry={};
+const evDate=ev=>String(ev?.start?.date||ev?.start?.dateTime||'').slice(0,10);
+const addDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+// mueve el evento de día conservando su hora y su duración
+function evMove(ev,date){const n=Math.round((Date.parse(date)-Date.parse(evDate(ev)))/864e5);
+ if(ev.start.dateTime){const mv=x=>({dateTime:addDays(x.slice(0,10),n)+x.slice(10,19),timeZone:GTZ});return{start:mv(ev.start.dateTime),end:mv(ev.end.dateTime)}}
+ const end=addDays(ev.end?.date||date,n);return{start:{date},end:{date:end>date?end:nextDay(date)}}}
+function gcalAll(){const g=S.set.gcal||{};const c=new Set([g.def,...Object.values(g.byOut||{})]);for(const o of S.orders.values()){c.add(o.gev?.cal);c.add(o.gcalCal)}c.delete('none');return[...c].filter(Boolean)}
+// busca el evento en su calendario y, si no está, en los demás (por si se ha pasado a otro). null = borrado
+async function gcalFind(gev){for(const cal of new Set([gev.cal,...gcalAll()])){
+  try{const ev=(await S.mcp.callTool(GC,'get_event',{calendarId:cal,eventId:gev.id}))?.payload;if(ev?.id&&ev.status!=='cancelled'){const x={...ev,cal};gcache.set(gev.id,x);return x}}
+  catch(e){if(e?.status===404||e?.status===410||(e?.status===403&&cal!==gev.cal))continue;throw e}}
+ return null}
+// qué hay que cambiar en la orden según el evento real de Google
+function gcalDiff(o,ev){const b=o.gev,d=evDate(ev),p={},w=[];
+ if(ev.cal!==b.cal){p.gcalCal=gcalTarget({...o,gcalCal:''})===ev.cal?'':ev.cal;w.push(`pasada a «${calName(ev.cal)}»`)}
+ if(d&&d!==b.date&&o.due&&o.due!==d&&(o.due===b.date||Date.parse(ev.updated)>(o.upd||0))){p.due=d;w.push(`fecha ${fdate(o.due)} → ${fdate(d)}`)}
+ const due=p.due||o.due;return{p,w,gev:{...b,cal:ev.cal,date:d===due?d:b.date,del:null,err:null}}}
+async function gcalLock(id){try{return(await S.db.doc('locks/gcal-'+id).acquire({holder:S.tab,ttlMs:20000})).acquired}catch{return false}}
+async function gcalFresh(id){const d=await S.db.doc('orders/'+id).get({source:'server'});return d.exists?{...d.data(),_id:id}:null}
+async function gcalApply(o,ev){const{p,w,gev}=gcalDiff(o,ev);
+ if(w.length){await saveOrder(o._id,{...p,gev},'Google Calendar: '+w.join(', '));toast(`Orden ${o.num}: ${w.join(', ')} (desde Google Calendar).`,'ok')}
+ else if(gev.date!==o.gev.date||o.gev.del||o.gev.err)await rawSave(o._id,{gev});
+ return{...o,...p,gev}}
+// Google → web: un evento ha cambiado
+async function gcalFromGoogle(id){if(gbusy.has(id))return;gbusy.add(id);
+ try{if(!await gcalLock(id))return;const o=await gcalFresh(id);if(!o?.gev?.id||!['active','bill'].includes(o.status))return;
+  const ev=await gcalFind(o.gev);
+  if(!ev){if(!o.gev.del){await rawSave(id,{gev:{del:Date.now()}});toast(`El evento de la orden ${o.num} se ha borrado en Google Calendar. La orden no se ha tocado.`,'err')}return}
+  const n=await gcalApply(o,ev);if(n.due!==n.gev.date)gcalSchedule(id)}
+ finally{gbusy.delete(id)}}
+let gpull=false;
+async function gcalPull(){if(!G2||gpull||!S.set.gcal?.on||!S.mcp||!S.ready||S.canWrite===false||!navigator.onLine||!window.PICTO_GOK?.())return;gpull=true;
+ try{const ok=new Set();
+  for(const cal of gcalAll()){const old=Date.now()-25*864e5;const min=Math.max(gsince[cal]||0,old);
+   try{const r=(await S.mcp.callTool(GC,'list_events',{calendarId:cal,updatedMin:new Date(min).toISOString()})).payload;ok.add(cal);
+    for(const e of r.items){const c=gcache.get(e.id);if(e.status==='cancelled'&&c&&c.status!=='cancelled'&&c.cal!==cal)continue;gcache.set(e.id,{...e,cal})}
+    if(r.updated)gsince[cal]=Date.parse(r.updated)-120000}
+   catch(e){if(e?.code==='needs_reauth')return;console.warn('Calendar',cal,e)}}
+  for(const o of[...S.orders.values()]){const g=o.gev;if(!g||!['active','bill'].includes(o.status))continue;const ev=g.id&&gcache.get(g.id);
+   if(ev&&(ev.status==='cancelled'?!g.del:(evDate(ev)!==g.date||ev.cal!==g.cal||g.del))){await gcalFromGoogle(o._id).catch(e=>console.warn(e));continue}
+   // web → Google: cambios que no llegaron a subirse (p. ej. Google estaba sin conectar)
+   const w=gcalWanted(o);const pend=g.err||(g.id&&(w?w.date!==g.date||(!g.del&&(w.cal!==g.cal||w.title!==g.title)):!g.del));
+   if(pend&&(!g.id||ok.has(g.cal))&&Date.now()-(gretry[o._id]||0)>6e5){gretry[o._id]=Date.now();await gcalSync(o._id)}}}
+ finally{gpull=false}}
+if(G2){setInterval(gcalPull,30000);setTimeout(gcalPull,6000);addEventListener('focus',gcalPull);addEventListener('picto-google',()=>{for(const k in gretry)delete gretry[k];gcalPull()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)gcalPull()})}
+async function gcalSync(id,manual){if(gbusy.has(id)){setTimeout(()=>gcalSync(id,manual),1500);return}gbusy.add(id);try{await gcalPush(id,manual)}finally{gbusy.delete(id)}}
+async function gcalPush(id,manual){let o=getOrder(id);if(!o)return;let want=gcalWanted(o);let cur=o.gev?.id?o.gev:null;
  if(!want&&!cur){if(o.gev?.err)await rawSave(id,{gev:null});return}
- if(want&&cur&&cur.cal===want.cal&&cur.date===want.date&&cur.title===want.title&&!o.gev.err&&!manual)return;
+ if(want&&cur&&cur.date===want.date&&(cur.del||(cur.cal===want.cal&&cur.title===want.title))&&!o.gev.err&&!manual)return;
  if(!S.mcp){if(manual)toast('Google Calendar no está disponible en esta vista.','err');return}
- try{const r=await S.db.doc('locks/gcal-'+id).acquire({holder:S.tab,ttlMs:20000});if(!r.acquired){setTimeout(()=>gcalSync(id),4000);return}}catch{}
- try{let gev=cur?{...cur}:null;delete gev?.err;
-  if(cur&&(!want||cur.cal!==want.cal)){try{await S.mcp.callTool(GC,'delete_event',{calendarId:cur.cal,eventId:cur.id,notificationLevel:'NONE'})}catch(e){if(e?.code!=='tool_error')throw e}gev=null}
+ try{const r=await S.db.doc('locks/gcal-'+id).acquire({holder:S.tab,ttlMs:20000});if(!r.acquired){setTimeout(()=>gcalSync(id,manual),4000);return}}catch{}
+ try{let live=null;
+  if(G2&&cur){live=await gcalFind(cur);
+   // si mientras tanto se movió en Google, primero se recoge ese cambio para no pisarlo
+   if(live&&want){o=await gcalApply({...o,_id:id},live);want=gcalWanted(o);cur=o.gev}
+   if(!live)cur=null;else if(!want)cur={...cur,cal:live.cal}}
+  let gev=cur?{...cur,err:null,del:null}:null;
+  if(cur&&(!want||cur.cal!==want.cal)){try{await S.mcp.callTool(GC,'delete_event',{calendarId:cur.cal,eventId:cur.id,notificationLevel:'NONE'})}catch(e){if(e?.code!=='tool_error'||e?.status===403)throw e}gev=null}
   if(want){const o2=getOrder(id)||o;const body={calendarId:want.cal,summary:want.title,allDay:true,startTime:want.date+'T00:00:00',endTime:nextDay(want.date)+'T00:00:00',description:evDesc(o2),location:[o2.addr,o2.loc].filter(Boolean).join(', '),notificationLevel:'NONE'};
-   if(gev){try{await S.mcp.callTool(GC,'update_event',{...body,eventId:gev.id})}catch(e){if(e?.code==='tool_error')gev=null;else throw e}}
+   if(live)body.times=evMove(live,want.date);
+   if(gev){try{await S.mcp.callTool(GC,'update_event',{...body,eventId:gev.id})}catch(e){if(G2?(e?.status===404||e?.status===410):e?.code==='tool_error')gev=null;else throw e}}
    if(!gev){const r=await S.mcp.callTool(GC,'create_event',{...body,useDefaultReminders:false});const eid=findId(r?.payload);if(!eid)throw{code:'tool_error',message:'Google no devolvió el identificador del evento'};gev={id:eid}}
-   gev={...gev,cal:want.cal,date:want.date,title:want.title,t:Date.now(),by:S.me}}
+   gev={...gev,cal:want.cal,date:want.date,title:want.title,t:Date.now(),by:S.me,err:null,del:null}}
   await rawSave(id,{gev:gev||null});if(manual)toast(gev?`Evento en «${calName(gev.cal)}» el ${fdate(gev.date)}.`:'Evento quitado del calendario.','ok')}
- catch(e){console.warn(e);const m=mcpMsg(e,GC);await rawSave(id,{gev:{...(o.gev||{}),err:m,t:Date.now()}});toast(`Google Calendar (orden ${o.num}): ${m}`,'err')}}
+ catch(e){console.warn(e);const m=mcpMsg(e,GC);const same=o.gev?.err===m;await rawSave(id,{gev:{...(o.gev||{}),err:m,t:Date.now()}});if(manual||!same)toast(`Google Calendar (orden ${o.num}): ${m}`,'err')}}
 async function gcalDeleteFor(o){if(!o?.gev?.id||!S.mcp)return;try{await S.mcp.callTool(GC,'delete_event',{calendarId:o.gev.cal,eventId:o.gev.id,notificationLevel:'NONE'})}catch(e){if(e?.code!=='tool_error')console.warn(e)}}
 function gcalStatus(o){const g=S.set.gcal||{};if(!g.on)return'<span class="muted small">Sincronización con Google Calendar desactivada (Ajustes).</span>';
  const t=gcalTarget(o);const ev=o.gev;
  if(ev?.err)return`<span style="color:var(--red)" class="small"><b>No sincronizado:</b> ${esc(ev.err)}</span> <button class="btn sm" data-a="gcsync">Reintentar</button>`;
+ if(ev?.id&&ev.del)return`<span class="small" style="color:var(--red)">El evento se borró en Google Calendar.</span> <button class="btn sm" data-a="gcsync">Volver a crearlo</button>`;
  if(ev?.id)return`<span class="small" style="color:var(--green)">✓ En «${esc(calName(ev.cal))}» el ${fdate(ev.date)}</span> <button class="btn sm ghost" data-a="gcsync">Sincronizar</button>`;
  if(!o.due)return'<span class="muted small">Se creará el evento al poner fecha de salida.</span>';
  if(!t)return'<span class="muted small">Sin calendario elegido.</span>';
@@ -1603,7 +1667,7 @@ V.ajustes={mount(){this.refresh()},
    ${d.ordersUrl?`<div class="addrow"><a class="btn" href="${esc(safeUrl(d.ordersUrl))}" target="_blank" rel="noopener">${IC.ext}Abrir carpeta «${esc(d.ordersName||'Archivos')}» (archivos de las órdenes)</a></div>`:''}<p class="hint">Cada orden tiene su subcarpeta «Nº-Cliente-Trabajo» dentro de «${esc(d.ordersName||'Archivos')}», con los archivos que se le añaden, y cada semana se guarda sola una copia completa en «Copias de seguridad». Comparte la carpeta principal con el equipo (permiso de editor) y que cada persona conecte Google Drive en su Claude.</p>`})()}</div>
   <div class="card"><h3>Google Calendar</h3>${(()=>{const g=s.gcal||{};const cs=g.cals||[];const sel=(key,cur,first)=>`<select class="fi" data-s="${key}"><option value="">${first}</option>${cs.map(c=>`<option value="${esc(c.id)}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`;
    return`<label class="chk"><input type="checkbox" data-s="gcal.on" ${g.on?'checked':''}> Crear y actualizar eventos de día completo en Google Calendar</label>
-   <p class="hint">Título del evento: <b>Nº de orden - Cliente - Trabajo</b>, en la fecha prevista de salida. Se crea al dar de alta una orden con fecha, y se mueve o renombra al cambiar fecha, cliente o trabajo. Si la orden va a la papelera o se quita la fecha, se borra el evento.</p>
+   <p class="hint">Título del evento: <b>Nº de orden - Cliente - Trabajo</b>, en la fecha prevista de salida. Se crea al dar de alta una orden con fecha, y se mueve o renombra al cambiar fecha, cliente o trabajo. Si la orden va a la papelera o se quita la fecha, se borra el evento.</p>${window.PICTO_FB?'<p class="hint"><b>Funciona en los dos sentidos:</b> si mueves el evento de día en Google Calendar, cambia la fecha de la orden (se comprueba cada 30 segundos mientras alguien tenga la web abierta con Google conectado). Si borras el evento en Google, la orden no se toca.</p>':''}
    <div class="addrow"><button class="btn" data-a="gcload">${IC.cal}${cs.length?'Volver a cargar mis calendarios':'Cargar mis calendarios de Google'}</button><span class="muted small">${cs.length?cs.length+' calendarios disponibles':'Pulsa para elegir entre tus calendarios'}</span></div>
    ${cs.length?`<div class="fgrid" style="max-width:900px">${fld('Calendario por defecto',sel('gcal.def',g.def,'— Ninguno —'),'s2')}${outs().map(x=>fld(`Para «${esc(x.name)}»`,sel('gcal.out.'+x.id,g.byOut?.[x.id],'Usar el de por defecto'))).join('')}</div><p class="hint">En cada orden se puede elegir otro calendario o «No poner en el calendario».</p>`:''}
    <p class="hint">Cada persona del equipo debe tener conectado Google Calendar en su Claude y permiso de edición en estos calendarios compartidos. El evento lo crea quien hace el cambio.</p>`})()}</div>

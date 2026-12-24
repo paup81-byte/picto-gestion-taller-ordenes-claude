@@ -58,12 +58,12 @@ window.PICTO_ACCESS={get:()=>({...ACC}),isAdmin,me:()=>ME?.email||'',admin:ADMIN
 /* ---------- token de Google (Calendar, Drive, Gmail) ---------- */
 let TOK=null,TOKexp=0,tc=null,pending=null;
 function tokenClient(){if(tc||!window.google?.accounts?.oauth2||!CFG.googleClientId)return tc;
- tc=google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:SCOPES,hint:ME?.email,callback:r=>{const p=pending;pending=null;if(r&&r.access_token){TOK=r.access_token;HAD=true;TOKexp=Date.now()+(r.expires_in-120)*1000;try{sessionStorage.setItem('gtok',JSON.stringify({t:TOK,e:TOKexp}))}catch{}chip();p?.res(TOK)}else p?.rej({code:'needs_reauth',message:'Google no dio permiso'})},
+ tc=google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:SCOPES,hint:ME?.email,callback:r=>{const p=pending;pending=null;if(r&&r.access_token){TOK=r.access_token;HAD=true;TOKexp=Date.now()+(r.expires_in-120)*1000;try{sessionStorage.setItem('gtok',JSON.stringify({t:TOK,e:TOKexp}))}catch{}chip();p?.res(TOK);dispatchEvent(new Event('picto-google'))}else p?.rej({code:'needs_reauth',message:'Google no dio permiso'})},
   error_callback:e=>{const p=pending;pending=null;p?.rej({code:'needs_reauth',message:e?.type||'ventana cerrada'})}});return tc}
 try{const s=JSON.parse(sessionStorage.getItem('gtok')||'null');if(s&&s.e>Date.now()){TOK=s.t;TOKexp=s.e}}catch{}
 function askToken(prompt){const c=tokenClient();if(!c)return Promise.reject({code:'server_unavailable',message:'Google no está disponible'});
  if(pending)return pending.p;let res,rej;const p=new Promise((a,b)=>{res=a;rej=b});pending={p,res,rej};c.requestAccessToken({prompt:prompt??''});return p}
-const tokOk=()=>TOK&&Date.now()<TOKexp;
+const tokOk=()=>TOK&&Date.now()<TOKexp;window.PICTO_GOK=()=>!!tokOk();
 async function token(){if(tokOk())return TOK;throw{code:'needs_reauth',message:'Pulsa «Conectar Google» arriba'}}
 // con cada clic del usuario renovamos el permiso si está a punto de caducar (los navegadores solo dejan abrir la ventana tras un clic)
 let HAD=!!TOK;document.addEventListener('click',e=>{if(!ME||!HAD||e.target.closest?.('#fbgate,#gchip,#gremind'))return;if(!tokOk()||TOKexp-Date.now()<5*60000)askToken('').catch(()=>{})},true);
@@ -86,7 +86,7 @@ async function gfetch(url,opt={},retry=true){const t=await token();const r=await
 /* ---------- Calendar / Gmail / Drive con la misma interfaz que los conectores ---------- */
 const CAL='https://www.googleapis.com/calendar/v3',DRV='https://www.googleapis.com/drive/v3',UPL='https://www.googleapis.com/upload/drive/v3';
 const evBody=i=>{const d=s=>String(s||'').slice(0,10);const b={summary:i.summary,description:i.description||'',location:i.location||''};
- if(i.allDay!==false){b.start={date:d(i.startTime)};b.end={date:d(i.endTime)||d(i.startTime)}}else{b.start={dateTime:i.startTime};b.end={dateTime:i.endTime}}
+ if(i.times){b.start=i.times.start;b.end=i.times.end}else if(i.allDay!==false){b.start={date:d(i.startTime)};b.end={date:d(i.endTime)||d(i.startTime)}}else{b.start={dateTime:i.startTime};b.end={dateTime:i.endTime}}
  if(i.useDefaultReminders===false)b.reminders={useDefault:false,overrides:[]};return b};
 const b64u=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const encH=s=>/^[\x00-\x7F]*$/.test(s)?s:'=?UTF-8?B?'+btoa(unescape(encodeURIComponent(s)))+'?=';
@@ -96,6 +96,10 @@ function driveQ(q){return String(q||'').replace(/parentId\s*=\s*'([^']+)'/g,"'$1
 const TOOLS={
  'Google Calendar':{
   list_calendars:async()=>{const j=await gfetch(CAL+'/users/me/calendarList?minAccessRole=writer&maxResults=250');return{calendars:j.items||[]}},
+  // cambios desde una fecha (incluye eventos borrados), para traer a la web lo que se mueve en Google
+  list_events:async i=>{const items=[];let pageToken='',updated='';do{const p=new URLSearchParams({showDeleted:'true',maxResults:'250',timeZone:'Europe/Madrid',updatedMin:i.updatedMin,fields:'updated,nextPageToken,items(id,status,updated,start,end)'});if(pageToken)p.set('pageToken',pageToken);
+   const j=await gfetch(`${CAL}/calendars/${encodeURIComponent(i.calendarId)}/events?${p}`,{},false);items.push(...(j.items||[]));if(!updated)updated=j.updated;pageToken=j.nextPageToken||''}while(pageToken);return{items,updated}},
+  get_event:async i=>gfetch(`${CAL}/calendars/${encodeURIComponent(i.calendarId)}/events/${encodeURIComponent(i.eventId)}?timeZone=Europe%2FMadrid`,{},false),
   create_event:async i=>gfetch(`${CAL}/calendars/${encodeURIComponent(i.calendarId)}/events?sendUpdates=none`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(evBody(i))}),
   update_event:async i=>gfetch(`${CAL}/calendars/${encodeURIComponent(i.calendarId)}/events/${encodeURIComponent(i.eventId)}?sendUpdates=none`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(evBody(i))}),
   delete_event:async i=>gfetch(`${CAL}/calendars/${encodeURIComponent(i.calendarId)}/events/${encodeURIComponent(i.eventId)}?sendUpdates=none`,{method:'DELETE'})},

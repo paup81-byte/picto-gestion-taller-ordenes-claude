@@ -513,3 +513,27 @@ textarea.mdesc{min-height:96px;font-size:14.5px;line-height:1.45;resize:vertical
 }
 
 .calg .ev[draggable]{cursor:grab}.calg .d.drop{outline:2px dashed var(--p);outline-offset:-3px;background:#f0ebfa}
+
+/* aviso de la mañana (debajo de las fichas, para poder abrir una orden y volver) */
+#morn{position:fixed;inset:0;z-index:45;background:rgba(20,15,35,.62);display:grid;place-items:center;padding:2vh 2vw}
+.mobox{background:var(--panel);border-radius:14px;box-shadow:var(--sh);width:min(1080px,96vw);max-height:94vh;display:flex;flex-direction:column;overflow:hidden}
+.mobox.one{width:min(700px,96vw)}
+.mobox>header{background:var(--p);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px}
+.mobox>header h2{margin:0;font-size:30px;line-height:1.1;font-weight:800}.mobox>header p{margin:3px 0 0;font-size:17px}.mobox>header p::first-letter,.moday h3::first-letter{text-transform:uppercase}
+.mobox>header button{background:none;border:0;color:#fff;padding:8px}.mobox>header svg{width:24px;height:24px}
+.mobody{flex:1;overflow:auto;padding:18px 22px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:22px;align-items:start}.mobox.one .mobody{grid-template-columns:minmax(0,1fr)}
+.mobody h4{margin:16px 0 8px;font-size:16px;font-weight:800}.mot2 h4{margin-top:0}.mobody p{margin:0;padding:8px 10px;color:var(--mute);font-size:15px}
+.mohoy{border:3px solid var(--red);border-radius:12px;overflow:hidden}.moday{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:12px}
+.mohoy h3,.moday h3{margin:0;display:flex;align-items:baseline;gap:10px;padding:8px 12px;font-size:17px;font-weight:800;background:var(--p2)}.mohoy h3{background:var(--red);color:#fff;font-size:24px}
+.mohoy h3 span,.moday h3 span{font-size:15px;font-weight:500}.mohoy h3 em,.moday h3 em{margin-left:auto;font-style:normal;font-size:15px;font-weight:700;white-space:nowrap}
+.mor{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:8px 12px}.mor:hover{background:var(--hover)}
+.mon{font-size:18px;color:var(--p);flex:none}.mohoy .mon{font-size:22px}.mot{flex:1;font-size:15px}.mot>span{display:block;overflow-wrap:anywhere}.mot small{color:var(--mute);font-size:13.5px}.mot em{font-style:normal;color:var(--red);font-weight:700}
+.mou{font-style:normal;background:var(--red);color:#fff;font-weight:800;font-size:12px;border-radius:4px;padding:1px 6px;margin-left:7px}
+.moph{color:#fff;font-weight:700;font-size:12px;border-radius:12px;padding:3px 9px;flex:none}
+.motile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--alt);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;cursor:pointer;list-style:none}.motile::-webkit-details-marker{display:none}.motile:hover{background:var(--hover)}
+.motile>b{font-size:30px;line-height:1;font-weight:800;color:var(--c);min-width:36px;text-align:center}.motile span{flex:1;font-size:16px;font-weight:600;line-height:1.2}.motile small{display:block;font-weight:400;color:var(--mute);font-size:13.5px}.motile i{color:var(--mute)}
+.mot2 details{margin-bottom:8px}.mot2 details[open]{border:1px solid var(--line);border-radius:10px;overflow:hidden}.mot2 details[open] .motile{border:0;border-radius:0;margin:0}.mot2 .moph{display:none}
+.mobox>footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px;border-top:1px solid var(--line);color:var(--mute)}.mobox>footer .btn{font-size:17px;font-weight:700;padding:10px 24px;height:auto}
+.mornre{display:flex;align-items:center;gap:8px;margin:10px 12px 0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--p);font-weight:700}
+@media (max-width:760px){#morn{padding:0}.mobox,.mobox.one{width:100vw;height:100%;max-height:100%;border-radius:0}.mobody{grid-template-columns:minmax(0,1fr);padding:12px}.mobox>header{padding:12px 14px}.mobox>header h2{font-size:25px}.mobox>footer{padding:10px 12px}.mobox>footer span{display:none}.mobox>footer .btn{width:100%;justify-content:center}.mor{flex-wrap:wrap}.mohoy h3{font-size:21px}.mohoy h3,.moday h3{flex-wrap:wrap}}
+.mot2 details .motile{margin:0}

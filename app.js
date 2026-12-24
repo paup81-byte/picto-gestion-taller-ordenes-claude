@@ -182,7 +182,7 @@ function subscribe(){
   loadedOK(snap);const m=new Map();for(const d of snap.docs)m.set(d.id,{...d.data(),_id:d.id});
   if(!first&&UI.toasts){for(const ch of snap.docChanges()){if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites)continue;const o=ch.doc.data();
    if(o.updBy&&o.updBy!==S.me&&(o.upd||0)>S.t0){const w=(o.hist||[]).slice(-1)[0]?.w||'cambio';notifyRemote(o.updBy,`#${o.num} · ${w}`)}}}
-  first=false;S.orders=m;const ids=[];for(const o of m.values())ids.push(o.updBy,o.createdBy,o.delBy);resolveNames(ids);refresh()},subErr);
+  first=false;S.orders=m;S.ordOK=true;const ids=[];for(const o of m.values())ids.push(o.updBy,o.createdBy,o.delBy);resolveNames(ids);refresh()},subErr);
  S.db.collection('clients').onSnapshot(snap=>{loadedOK(snap);const m=new Map();for(const d of snap.docs)m.set(d.id,{...d.data(),_id:d.id});S.clients=m;refresh()},subErr);
  S.db.collection('products').onSnapshot(snap=>{const m=new Map();for(const d of snap.docs)m.set(d.id,{...d.data(),_id:d.id});S.prods=m;refresh()},subErr);
  S.db.collection('suppliers').onSnapshot(snap=>{const m=new Map();for(const d of snap.docs)m.set(d.id,{...d.data(),_id:d.id});S.sups=m;refresh()},subErr);
@@ -199,7 +199,7 @@ async function notifyRemote(id,msg){if(lastNote[msg]&&Date.now()-lastNote[msg]<4
 /* ================= render diferido mientras se edita ================= */
 let dirty=false;
 function isEditing(){const a=document.activeElement;return!!(a&&a.closest('.ed')&&a.matches('input:not([type=checkbox]):not([type=file]),textarea'))}
-function refresh(){if(isEditing()){dirty=true;return}dirty=false;renderSide();V[UI.view]?.refresh?.();if(M.cur&&!M.cur.static)modalRender()}
+function refresh(){if(isEditing()){dirty=true;return}dirty=false;renderSide();mornDraw();V[UI.view]?.refresh?.();if(M.cur&&!M.cur.static)modalRender()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!isEditing())refresh()},0));
 
 function applySettings(){document.body.classList.remove('rs-normal','rs-comodo');if(S.set.row&&S.set.row!=='compact')document.body.classList.add('rs-'+S.set.row);
@@ -214,10 +214,10 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.24-2';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.24-3';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
-   h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+`<div class="appv">Versión ${APPV}</div>`}
+   h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+(mornMine()?`<button class="mornre" data-mo="show">${IC.cal}Resumen del día</button>`:'')+`<div class="appv">Versión ${APPV}</div>`}
 
 /* ================= router ================= */
 const V={};
@@ -1107,6 +1107,62 @@ document.addEventListener('dragover',e=>{if(!evDrag)return;const d=e.target.clos
 document.addEventListener('drop',e=>{const id=evDrag,d=e.target.closest?.('[data-day]');if(!id)return;evDrag=null;dayOff();if(!d)return;e.preventDefault();const o=getOrder(id),day=d.dataset.day;if(!o||o.due===day||!needWrite())return;
  saveOrder(id,{due:day},`Fecha salida: ${fdate(o.due)||'(vacía)'} → ${fdate(day)}`);toast(`Orden ${o.num} pasada al ${fdate(day)}.`,'ok')});
 
+/* ================= aviso de la mañana ================= */
+const MORN=[['week','Órdenes de esta semana','Entregas, recogidas, envíos e instalaciones de hoy, mañana y el resto de la semana',1],['late','Órdenes atrasadas','Con la fecha de salida ya pasada y sin entregar',1],['urg','Órdenes urgentes','Marcadas como URG y sin terminar',1],
+ ['bill','Pendientes de facturar','Órdenes terminadas que faltan por facturar',1],['cuts','Placas pendientes de cortar','Placas por cortar o pedir, y las que están en taller',1],['peds','Material externo sin recibir','Pedidos a proveedores que no han llegado',1],
+ ['disp','Terminadas sin entregar','Listas, pero sin marcar como entregadas, enviadas o recogidas',1],['des','Diseños pendientes','Órdenes con el diseño en «Pendiente»',0],['nodate','Órdenes sin fecha','Órdenes activas sin fecha de salida',0]];
+const mornDef=()=>Object.fromEntries(MORN.map(m=>[m[0],!!m[3]]));
+const mornCfg=()=>S.set.morning||{on:true,from:'05:00',to:'14:00',users:['paup81@gmail.com','estudio@picto.es'].map(e=>({e,a:mornDef()}))};
+const mornMine=()=>window.PICTO_FB&&S.me?mornCfg().users.find(u=>u.e===String(S.me).toLowerCase()):null;
+let mornA=null;
+const mornKey=()=>'morn.'+S.me;
+const isoAdd=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+// una vez al día por usuario y dispositivo, dentro del horario; también si la web se quedó abierta de ayer
+function mornTick(){if(mornA||!S.ready||!S.ordOK||document.hidden)return;const c=mornCfg(),u=mornMine();if(!c.on||!u||LS.get(mornKey(),'')===todayISO())return;
+ const h=new Date().toTimeString().slice(0,5);if(h<(c.from||'00:00')||h>=(c.to||'23:59'))return;
+ if(M.cur||!$('#dlg').hidden||$('#gremind')||$('#fbgate')||isEditing())return;
+ const d=mornData(u.a);if(!u.a.week&&!d.tiles.length){LS.set(mornKey(),todayISO());return}mornShow(u.a)}
+if(window.PICTO_FB)setInterval(mornTick,3000);
+function mornData(a){const t=todayISO(),dow=(new Date(t+'T12:00:00').getDay()+6)%7,end=isoAdd(t,6-dow);
+ const act=[...S.orders.values()].filter(o=>o.status==='active');const fin=o=>!!phaseOf(o.phase)?.final;
+ const todo=act.filter(o=>o.disp?.st!=='done'&&!(fin(o)&&!modeOf(o)));
+ const days=[];for(let d=t;d<=end;d=isoAdd(d,1))days.push({d,l:todo.filter(o=>o.due===d).sort((x,y)=>(y.urg?1:0)-(x.urg?1:0)||(x.inst?.hour||'99').localeCompare(y.inst?.hour||'99')||x.num-y.num)});
+ const tiles=[];const add=(k,n,one,many,sub,go,c,l)=>{if(a[k]&&n)tiles.push({k,n,t:n===1?one:many,sub,go,c,l})};
+ const late=todo.filter(o=>o.due&&o.due<t).sort((x,y)=>x.due.localeCompare(y.due));add('late',late.length,'orden atrasada','órdenes atrasadas','','','#E53935',late);
+ const urg=todo.filter(o=>o.urg&&!fin(o));add('urg',urg.length,'orden urgente','órdenes urgentes','','','#E53935',urg);
+ add('bill',[...S.orders.values()].filter(o=>o.status==='bill').length,'orden pendiente de facturar','órdenes pendientes de facturar','','facturar','#7351B5');
+ const q=l=>l.reduce((n,x)=>n+Math.max(1,Math.round(num(x.c.qty))||1),0);const cp=q(allCuts(['pend'])),ct=q(allCuts(['taller']));
+ add('cuts',cp+ct,'placa pendiente de cortar','placas pendientes de cortar',[cp&&`${cp} por cortar o pedir`,ct&&`${ct} en taller`].filter(Boolean).join(' · '),'corte','#FB8C00');
+ const pd=act.flatMap(o=>(o.peds||[]).filter(p=>p.st!=='rec')),pl=pd.filter(p=>p.dExp&&p.dExp<t).length;add('peds',pd.length,'pedido externo sin recibir','pedidos externos sin recibir',pl?`${pl} con la fecha prevista pasada`:'','pedidos','#1E88E5');
+ const dp=act.filter(dispPending);add('disp',dp.length,'orden terminada sin entregar','órdenes terminadas sin entregar','','','#2E9E4F',dp);
+ const ds=todo.filter(o=>o.des==='pen');add('des',ds.length,'diseño pendiente','diseños pendientes','','','#F5A623',ds);
+ const nd=todo.filter(o=>!o.due);add('nodate',nd.length,'orden sin fecha','órdenes sin fecha','','','#607D8B',nd);
+ return{t,days,tiles}}
+const mornLong=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+function mornRow(o,date){const ph=phaseOf(o.phase);const sub=[outOf(o.out)?.name,o.loc,o.inst?.hour].filter(Boolean).join(' · ');
+ return`<button class="mor" data-a="open" data-id="${esc(o._id)}"><b class="mon">${esc(o.num)}</b><span class="mot"><b>${esc(o.cli||'Sin cliente')}</b>${o.urg?'<i class="mou">URG</i>':''}<span>${esc(o.work||'')}</span><small>${date&&o.due?`<em>${fdate(o.due)}</em> · `:''}${esc(sub)}</small></span><span class="moph" style="background:${esc(ph?.color||'#888')}">${esc(ph?.name||'')}</span></button>`}
+function mornDraw(){const w=$('#morn');if(!w||!mornA)return;const{t,days,tiles}=mornData(mornA);const top=$('.mobody',w)?.scrollTop||0;const open=new Set($$('details[open]',w).map(x=>x.dataset.k));
+ const nom=String(S.meP?.name||'').split(/[\s@]/)[0];const[hoy,man,...rest]=days;const cnt=n=>n===1?'1 trabajo':n+' trabajos';const rs=rest.filter(x=>x.l.length);
+ const h=new Date().getHours();const wk=mornA.week?`<section class="mow"><div class="mohoy"><h3>HOY<span>${esc(mornLong(t))}</span><em>${cnt(hoy.l.length)}</em></h3>${hoy.l.length?hoy.l.map(o=>mornRow(o)).join(''):'<p>Hoy no hay ninguna salida prevista.</p>'}</div>
+  ${man?`<div class="moday"><h3>MAÑANA<span>${esc(mornLong(man.d))}</span><em>${cnt(man.l.length)}</em></h3>${man.l.length?man.l.map(o=>mornRow(o)).join(''):'<p>Nada previsto.</p>'}</div>`:''}
+  ${rest.length?`<h4>Resto de la semana</h4>${rs.length?rs.map(x=>`<div class="moday"><h3>${esc(mornLong(x.d))}<em>${cnt(x.l.length)}</em></h3>${x.l.map(o=>mornRow(o)).join('')}</div>`).join(''):'<p>No hay nada más previsto esta semana.</p>'}`:''}</section>`:'';
+ const tl=tiles.length?`<section class="mot2"><h4>Pendiente</h4>${tiles.map(x=>{const b=`<b>${x.n}</b><span>${esc(x.t)}${x.sub?`<small>${esc(x.sub)}</small>`:''}</span>`;return x.l?`<details data-k="${x.k}" ${open.has(x.k)?'open':''} style="--c:${x.c}"><summary class="motile">${b}<i>${IC.down}</i></summary>${x.l.map(o=>mornRow(o,true)).join('')}</details>`:`<button class="motile" data-mo="go" data-go="${x.go}" style="--c:${x.c}">${b}<i>${IC.ext}</i></button>`}).join('')}</section>`:'';
+ w.innerHTML=`<div class="mobox ${wk&&tl?'':'one'}" role="dialog" aria-modal="true" aria-label="Resumen del día"><header><div><h2>${h<14?'Buenos días':h<21?'Buenas tardes':'Buenas noches'}${nom?', '+esc(nom):''}</h2><p>${esc(mornLong(t))}</p></div><button data-mo="close" aria-label="Cerrar">${IC.x}</button></header><div class="mobody">${wk}${tl}${!wk&&!tl?'<p>No hay nada pendiente.</p>':''}</div><footer><span>Pulsa una orden para abrir su ficha.</span><button class="btn p" data-mo="close">${IC.check}Entendido</button></footer></div>`;$('.mobody',w).scrollTop=top}
+function mornShow(a){mornA=a;let w=$('#morn');if(!w){w=document.createElement('div');w.id='morn';document.body.appendChild(w)}mornDraw();$('footer .btn',w).focus({preventScroll:true})}
+function mornClose(){if(!mornA)return;mornA=null;$('#morn')?.remove();if(mornMine())LS.set(mornKey(),todayISO())}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mo]');if(!b)return;const m=b.dataset.mo;
+ if(m==='show'){document.body.classList.remove('mside');const u=mornMine();if(u)mornShow(u.a)}
+ if(m==='close')mornClose();if(m==='go'){mornClose();location.hash='#'+b.dataset.go}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mornA&&!M.cur&&$('#dlg').hidden)mornClose()});
+function mornCard(){const c=mornCfg();const A=window.PICTO_ACCESS,acc=A.get();const ok=new Set([A.admin,...(acc.emails||[]),...(acc.admins||[])].map(x=>String(x).toLowerCase()));const miss=c.users.filter(u=>!ok.has(u.e));
+ return`<div class="card"><h3>Aviso de la mañana</h3><label class="chk"><input type="checkbox" data-s="morn.on" ${c.on?'checked':''}> Mostrar el resumen del día al abrir la web por la mañana</label>
+ <p class="hint">Sale una vez al día a cada persona en cada ordenador o móvil, la primera vez que abre la web dentro de este horario. Solo enseña la semana en curso, hasta el domingo.</p>
+ <div class="fgrid" style="max-width:420px;grid-template-columns:1fr 1fr">${fld('Desde las',`<input class="fi" type="time" data-s="morn.from" value="${esc(c.from)}">`)}${fld('Hasta las',`<input class="fi" type="time" data-s="morn.to" value="${esc(c.to)}">`)}</div>
+ <p style="margin:12px 0 6px"><b>Qué avisos y a quién</b></p><div style="overflow:auto"><table class="t" style="width:auto;min-width:${320+c.users.length*170}px"><thead><tr><th style="width:320px">Aviso</th>${c.users.map((u,i)=>`<th style="width:170px;text-align:center;white-space:normal;overflow-wrap:anywhere">${esc(u.e)} <button class="btn sm ghost" data-a="morndel" data-i="${i}" title="Quitar a esta persona" style="color:#fff;background:none;border:0;padding:0 3px">${IC.x}</button></th>`).join('')}</tr></thead><tbody>
+ ${MORN.map(([k,l,d])=>`<tr><td><b>${esc(l)}</b><div class="muted small">${esc(d)}</div></td>${c.users.map((u,i)=>`<td class="c"><input type="checkbox" aria-label="${esc(l+' para '+u.e)}" data-s="morn.u.${i}.${k}" ${u.a[k]?'checked':''} style="width:18px;height:18px;accent-color:var(--p)"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+ ${miss.length?`<p style="color:var(--red)"><b>Ojo:</b> ${miss.map(u=>esc(u.e)).join(', ')} no está en «Usuarios autorizados», así que no puede entrar ni ver el aviso. Tiene que ser el mismo correo con el que esa persona entra en la web.</p>`:''}
+ <div class="addrow"><input class="fi" id="mornNew" type="email" list="mornDl" placeholder="Correo con el que entra en la web" style="max-width:320px"><datalist id="mornDl">${[...ok].filter(x=>x&&!c.users.some(u=>u.e===x)).map(x=>`<option value="${esc(x)}">`).join('')}</datalist><button class="btn" data-a="mornadd">${IC.plus}Añadir persona</button><button class="btn p" data-a="mornsee">Ver cómo queda</button></div></div>`}
+
 /* ================= optimización de corte ================= */
 function pack(W,H,pieces,kerf,margin,rot){const BW=W-2*margin+kerf,BH=H-2*margin+kerf;const items=[],bad=[];
  for(const p of pieces){const w=num(p.w),h=num(p.h),q=Math.max(0,Math.round(num(p.q)));if(!w||!h)continue;for(let i=0;i<q;i++)items.push({w,h,l:p.l||'',n:p.n||''})}
@@ -1690,6 +1746,7 @@ V.ajustes={mount(){this.refresh()},
   ${NEV.map(([k,l,d])=>{const c=notifCfg(k);return`<tr><td><b>${esc(l)}</b><div class="muted small">${esc(d)}</div></td><td class="c"><input type="checkbox" data-s="notif.${k}.on" ${c.on?'checked':''} style="width:17px;height:17px;accent-color:var(--p)"></td>
   <td><input class="cell fi" data-s="notif.${k}.to" value="${esc((c.to||[]).join(', '))}" placeholder="taller@picto.es, oficina@picto.es"></td><td><button class="btn sm" data-a="mailtest" data-ev="${k}">Probar</button></td></tr>`}).join('')}</tbody></table>
   <div class="addrow"><input class="fi" id="nAll" placeholder="Correos para todas las situaciones" style="max-width:420px"><button class="btn sm" data-a="nall">Aplicar a todas</button><span class="muted small">Rellena todas las filas con estos correos y las activa.</span></div></div>
+  ${window.PICTO_FB?mornCard():''}
   <div class="card"><h3>Notificaciones</h3><label class="chk"><input type="checkbox" id="ntf" ${UI.toasts?'checked':''}> Avisarme en pantalla cuando otro usuario cambie una orden</label><p class="hint">Preferencia de este ordenador.</p></div>
   ${window.PICTO_FB?fbCards():''}<div class="card" ${window.PICTO_FB?'style="display:none"':''}><h3>Usuarios autorizados y permisos</h3><p>El acceso se gestiona desde el botón <b>Compartir</b> de esta página en Claude: solo entran las personas invitadas.</p>
   <p><b>Colaborador</b>: usa la aplicación y modifica órdenes, clientes y materiales. <b>Editor</b>: además sube archivos y logotipo y restaura copias. <b>Lector / Comentarista</b>: solo consulta.</p>
@@ -1716,12 +1773,16 @@ V.ajustes={mount(){this.refresh()},
   if(act==='bkp')backup();
   if(act==='bkpdrive')autoBackup(true);
   if(act==='gcload')gcalLoadCals();
+  if(act==='mornadd'){const e=parseMails($('#mornNew').value.toLowerCase());if(!e.length)return toast('Escribe un correo válido.','err');const c=clone(mornCfg());for(const x of e)if(!c.users.some(u=>u.e===x))c.users.push({e:x,a:mornDef()});saveSettings({morning:c});$('#mornNew').value='';document.activeElement?.blur?.();this.refresh()}
+  if(act==='morndel'){const c=clone(mornCfg());const u=c.users[i];if(u)ask(`¿Quitar a ${u.e} del aviso de la mañana?`,'Quitar',true).then(ok=>{if(ok){c.users.splice(i,1);saveSettings({morning:c})}})}
+  if(act==='mornsee')mornShow(mornMine()?.a||mornDef());
   if(act==='mailtest')sendMail(a.dataset.ev,null,{},true);
   if(act==='nall'){const to=parseMails($('#nAll').value);if(!to.length)return toast('Escribe algún correo válido.','err');const n={};NEV.forEach(([k])=>n[k]={on:true,to});saveSettings({notif:n});toast('Correos aplicados a todas las situaciones.','ok')}}};
 function parseMails(v){const all=String(v||'').split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean);const ok=[...new Set(all.filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))];const bad=all.filter(x=>!ok.includes(x));if(bad.length)toast('Correos no válidos ignorados: '+bad.join(', '),'err');return ok}
 function settingChange(t){const k=t.dataset.s;const v=t.type==='checkbox'||t.type==='radio'?t.checked:t.value;
  if(k.startsWith('gcal.')){const g=clone(S.set.gcal||{});const p=k.split('.');if(p[1]==='out'){g.byOut={...(g.byOut||{}),[p[2]]:v}}else g[p[1]]=v;saveSettings({gcal:g});if(k==='gcal.on'&&v)toast('Las órdenes con fecha se irán sincronizando al modificarlas. Usa «Sincronizar» en la ficha para las existentes.');return}
  if(k.startsWith('drive.')){const d=clone(S.set.drive||{});d[k.slice(6)]=v;return saveSettings({drive:d})}
+ if(k.startsWith('morn.')){const c=clone(mornCfg());const[,f,i,ev]=k.split('.');if(f==='u'){if(!c.users[+i])return;c.users[+i].a[ev]=v}else c[f]=v;return saveSettings({morning:c})}
  if(k.startsWith('notif.')){const[,ev,f]=k.split('.');const n=clone(S.set.notif||{});NEV.forEach(([x])=>{if(!n[x])n[x]=clone(notifCfg(x))});n[ev]=n[ev]||{on:false,to:[]};if(f==='to'){n[ev].to=parseMails(v);if(n[ev].to.length&&!n[ev].on)n[ev].on=true}else n[ev][f]=v;return saveSettings({notif:n})}
  if(k.startsWith('mail.')){const m=clone(S.set.mail||{});if(k==='mail.to'){m.to=[...new Set(String(v).split(/[\s,;]+/).map(x=>x.trim()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))];const bad=String(v).split(/[\s,;]+/).filter(x=>x&&!m.to.includes(x));if(bad.length)toast('Correos no válidos ignorados: '+bad.join(', '),'err')}else m[k.slice(5)]=v;saveSettings({mail:m});return}
  if(k==='locs'){const l=[...new Set(v.split('\n').map(x=>x.trim()).filter(Boolean))];l.sort((a,b)=>a==='Palma'?-1:b==='Palma'?1:0);return saveSettings({locs:l})}

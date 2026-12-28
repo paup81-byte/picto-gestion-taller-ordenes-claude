@@ -72,7 +72,7 @@ const colorsOf=sop=>String(catItem('sop',sop)?.cols||'').split(/[,;]+/).map(x=>x
 const CATS=[['mat','Códigos de impresión','Código de impresión'],['lam','Códigos de laminado','Código de laminado'],['sop','Códigos de soporte','Código de soporte'],['aca','Códigos de acabado','Código de acabado']];
 const COLS=[['sel',''],['num','Nº'],['cli','Cliente'],['work','Trabajo'],['out','Salida'],['loc','Localidad'],['des','Diseño'],['phase','Fase'],['st','Estado'],['urg','URG'],['due','Fecha salida'],['notes','Notas'],['act','Acciones']];
 const COLW={sel:'32px',num:'92px',cli:'11%',work:'',out:'104px',loc:'130px',des:'150px',phase:'150px',st:'72px',urg:'50px',due:'128px',notes:'56px',act:'118px'};
-const FL={'disp.carrier':'Transportista','disp.tracking':'Nº seguimiento','disp.bultos':'Bultos','disp.peso':'Peso','disp.dims':'Dimensiones','disp.date':'Fecha de salida','disp.who':'Persona','disp.notes':'Obs. de salida','disp.cost_ref':'Ref./albarán',gcalCal:'Calendario',num:'Nº orden',cli:'Cliente',work:'Trabajo',out:'Salida',loc:'Localidad',addr:'Dirección',des:'Diseño',phase:'Fase',urg:'Urgente',due:'Fecha salida',notes:'Notas',entry:'Fecha entrada',contact:'Contacto',phone:'Teléfono',email:'Email',mfg:'Obs. fabricación',path:'Ruta servidor',desNotes:'Notas de diseño','inst.ops':'Operarios','inst.bultos':'Bultos','inst.carrier':'Transportista','inst.hour':'Hora'};
+const FL={'disp.carrier':'Transportista','disp.tracking':'Nº seguimiento','disp.bultos':'Bultos','disp.peso':'Peso','disp.dims':'Dimensiones','disp.date':'Fecha de salida','disp.who':'Persona','disp.notes':'Obs. de salida','disp.cost_ref':'Ref./albarán',gcalCal:'Calendario',num:'Nº orden',cli:'Cliente',work:'Trabajo',out:'Salida',loc:'Localidad',addr:'Dirección',des:'Diseño',phase:'Fase',urg:'Urgente',due:'Fecha salida',days:'Duración (días)',notes:'Notas',entry:'Fecha entrada',contact:'Contacto',phone:'Teléfono',email:'Email',mfg:'Obs. fabricación',path:'Ruta servidor',desNotes:'Notas de diseño','inst.ops':'Operarios','inst.bultos':'Bultos','inst.carrier':'Transportista','inst.hour':'Hora'};
 const LF={imp:'Impresión',plate:'Placa',col:'Color',code:'Código',matP:'Material concreto',lamP:'Laminado concreto',sopP:'Plancha concreta',ref:'REF',desc:'Descripción',uds:'Unidades',w:'Ancho',h:'Alto',mat:'Material',lam:'Laminado',sop:'Soporte',esp:'Espesor',aca:'Acabados',inv:'INV',sup:'Proveedor',obs:'Observaciones'};
 
 /* ================= estado ================= */
@@ -96,7 +96,13 @@ const codeTxt=x=>x?(x.ref?`${x.ref} · ${x.name}`:x.name):'';
 const catLbl=(k,id,fb)=>{const it=catItem(k,id);return it?codeTxt(it):(fb||'')};
 const getOrder=id=>S.orders.get(id)||S.hist.get(id);
 const allOrders=()=>[...S.orders.values(),...S.hist.values()];
-const isOver=o=>o.due&&o.status==='active'&&o.due<todayISO()&&!phaseOf(o.phase)?.final;
+// duración en días naturales (1 si no se ha indicado). «due» es el primer día y endOf el último
+const daysOf=o=>Math.max(1,Math.round(+o?.days)||1);
+const dayAdd=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const endOf=o=>o.due?dayAdd(o.due,daysOf(o)-1):'';
+const spanTxt=(d,n)=>n>1?`${fdate(d)} al ${fdate(dayAdd(d,n-1))} (${n} días)`:fdate(d);
+const daysInp=o=>`<div class="duo"><input class="fi" type="number" min="1" max="365" step="1" data-f="days" value="${daysOf(o)}" style="max-width:76px" aria-label="Duración en días">${o.due&&daysOf(o)>1?`<span class="small muted" style="align-self:center;white-space:nowrap">hasta el ${fdate(endOf(o))}</span>`:''}</div>`;
+const isOver=o=>o.due&&o.status==='active'&&endOf(o)<todayISO()&&!phaseOf(o.phase)?.final;
 const m2=l=>num(l.uds||0)*num(l.w)*num(l.h)/10000;
 const nm=id=>id?(S.names[id]||'Usuario'):'—';
 
@@ -214,7 +220,7 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.24-4';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.28-1';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
    h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+(window.PICTO_FB?`<button class="mornre" data-mo="show">${IC.cal}Resumen del día</button>`:'')+`<div class="appv">Versión ${APPV}</div>`}
@@ -273,6 +279,7 @@ function valText(f,v){if(f==='gcalCal')return v==='none'?'No poner en calendario
  const s=String(v??'');return s.length>50?s.slice(0,50)+'…':s||'(vacío)'}
 function handleOrderField(id,f,val,el){const o=getOrder(id);if(!o)return;const patch={};let v=val;
  if(f==='num'){v=parseInt(val,10);if(!v){if(el)el.value=o.num;return}if(+v===+o.num)return;if(dupNum(v,id)){toast(`El número ${v} ya existe.`,'err');if(el)el.value=o.num;return}patch.num=v}
+ else if(f==='days'){v=Math.min(365,Math.max(1,Math.round(+val)||1));if(el)el.value=v;if(v===daysOf(o))return;patch.days=v}
  else if(f.includes('.')){const[a,b]=f.split('.');if(((o[a]||{})[b]??'')===v)return;patch[a]={[b]:v}}
  else{if((o[f]??'')===v)return;patch[f]=v}
  if(f==='phase'){UI.flash=id;phaseHook(id,v)}
@@ -290,7 +297,7 @@ async function reactivate(id){const o=getOrder(id);if(!o)return;if(!await ask(`�
  await saveOrder(id,{status:'active',phase:firstPhase(),finAt:null},'Reactivada desde el historial');toast(`Orden ${o.num} reactivada.`,'ok')}
 async function createOrder(d){if(!needWrite())return null;const n=await reserveNum(d.num??null);
  const ref=S.db.collection('orders').doc();const now=Date.now();
- const o={cid:'',cli:'',work:'',out:outs()[0]?.id||'',loc:'',addr:'',des:dstates()[0]?.id||'',phase:firstPhase(),urg:false,due:'',notes:'',entry:todayISO(),contact:'',phone:'',email:'',mfg:'',path:'',files:[],desNotes:'',lines:[],peds:[],inst:{},
+ const o={cid:'',cli:'',work:'',out:outs()[0]?.id||'',loc:'',addr:'',des:dstates()[0]?.id||'',phase:firstPhase(),urg:false,due:'',days:1,notes:'',entry:todayISO(),contact:'',phone:'',email:'',mfg:'',path:'',files:[],desNotes:'',lines:[],peds:[],inst:{},
   ...d,num:n,status:'active',created:now,createdBy:S.me||'',upd:now,updBy:S.me||'',hist:[{t:now,u:S.me||'',w:d._w||'Orden creada'}]};delete o._w;
  await enqueue('orders/'+ref.id,()=>ref.set(o));gcalSchedule(ref.id);notify('new',ref.id);return ref.id}
 async function duplicate(id){const o=getOrder(id);if(!o)return;const keep=['cid','cli','work','out','loc','addr','contact','phone','email','mfg','path','lines','desNotes','notes'];
@@ -338,7 +345,7 @@ function openSheet(id){modalOpen({id,size:'bsheet',html:()=>{const o=getOrder(id
  <h4>Diseño</h4>${chips(dstates(),o.des,'mdes',x=>`--c:${x.bg};--t:${x.fg}`)}
  <h4>Salida</h4>${chips(outs(),o.out,'mout',()=>'')}
  <div class="sacts">${big('urg',`<b class="urg ${o.urg?'on':''}">URG</b>`,o.urg?'Quitar urgente':'Urgente')}${big('files',IC.dl,`Archivos${nf?' ('+nf+')':''}`)}${big('cutsopen',IC.cut,`Cortes${pc?' ('+pc+')':''}`)}${big('peds',IC.cart,`Pedidos${pp?' ('+pp+')':''}`)}${o.phone?`<a class="sbig" href="tel:${esc(o.phone)}">${IC.users}<span>Llamar</span></a>`:''}${o.addr||o.loc?`<a class="sbig" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([o.addr,o.loc,'Mallorca'].filter(Boolean).join(', '))}">${IC.pin}<span>Mapa</span></a>`:''}</div>
- <div class="fgrid">${fld('Fecha prevista de salida',`<input class="fi ${isOver(o)?'over':''}" type="date" data-f="due" value="${esc(o.due||'')}">`)}${ot?.loc!==false?fld('Localidad',`<input class="fi" data-f="loc" list="dl-locs" value="${esc(o.loc||'')}">`):''}
+ <div class="fgrid">${fld('Fecha prevista de salida',`<input class="fi ${isOver(o)?'over':''}" type="date" data-f="due" value="${esc(o.due||'')}">`)}${fld('Duración (días)',daysInp(o))}${ot?.loc!==false?fld('Localidad',`<input class="fi" data-f="loc" list="dl-locs" value="${esc(o.loc||'')}">`):''}
  ${fld('Notas',`<textarea class="fi" data-f="notes" rows="2">${esc(o.notes||'')}</textarea>`,'s4')}</div>
  <div class="sfoot"><button class="btn p" data-a="open">${IC.doc}Editar orden completa</button><button class="btn" data-a="dup">${IC.copy}Duplicar</button><button class="btn" data-a="pdf">${IC.pdf}PDF</button><button class="btn" data-a="trash" style="color:var(--red)">${IC.trash}</button></div></div>`}})}
 V.ordenes={mount(){const F=UI.F;
@@ -561,7 +568,7 @@ function fichaHtml(){const id=M.cur.id,o=getOrder(id);if(!o)return`<div class="m
  ${fld('Urgencia',`<button class="urg ${o.urg?'on':''}" data-a="urg" style="height:32px;width:70px">URG</button>`)}
  ${fld('Tipo de salida',`<select class="fi" data-f="out">${opts(outs(),o.out)}</select>`)}${fld('Localidad',inp('loc',o.loc,`list="dl-locs" ${ot&&!ot.loc?'disabled':''}`))}
  ${fld('Dirección',`<div class="duo">${inp('addr',o.addr,ot&&!ot.loc?'disabled':'')}${o.addr||o.loc?`<a class="btn" title="Abrir en Google Maps" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([o.addr,o.loc,'Mallorca'].filter(Boolean).join(', '))}">${IC.pin}</a>`:''}</div>`,'s2')}
- ${fld('Fecha prevista de salida',inp('due',o.due,`type="date" ${isOver(o)?'style="color:var(--red);font-weight:700"':''}`))}
+ ${fld('Fecha prevista de salida',inp('due',o.due,`type="date" ${isOver(o)?'style="color:var(--red);font-weight:700"':''}`))}${fld('Duración (días)',daysInp(o))}
  ${fld('Estado de diseño',`<select class="fi" data-f="des">${opts(dstates(),o.des)}</select>`)}${fld('Fase de producción',`<select class="fi" data-f="phase">${opts(phases(),o.phase)}</select>`)}
  ${fld('Calendario de Google',gcalSelect('data-f="gcalCal"',o.gcalCal||'',o),'s2')}<div class="f s2"><label>&nbsp;</label><div style="min-height:34px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${gcalStatus(o)}</div></div>
  ${fld('Ruta de archivos en el servidor',`<div class="duo">${inp('path',o.path,'placeholder="\\\\SERVIDOR\\Trabajos\\..."')}<button class="btn" data-a="copy" data-v="${esc(o.path)}" title="Copiar">${IC.copy}</button></div>`)}
@@ -573,7 +580,7 @@ function fichaHtml(){const id=M.cur.id,o=getOrder(id);if(!o)return`<div class="m
  else if(tab==='cut')body=cutsHtml(o);
  else if(tab==='arch')body=filesHtml(o);
  else if(tab==='inst'){const i=o.inst||{};body=`${ot?.loc?'':'<p class="muted">Esta orden es de tipo «'+esc(ot?.name||'')+'»: el cliente viene a recogerlo, no hace falta dirección. Aparece igualmente en el calendario de entregas.</p>'}<div class="fgrid">
- ${fld('Fecha',inp('due',o.due,'type="date"'))}${fld('Hora',inp('inst.hour',i.hour,'type="time"'))}${fld('Número de bultos',inp('inst.bultos',i.bultos,'type="number" min="0"'))}${fld('Transportista',inp('inst.carrier',i.carrier))}
+ ${fld('Fecha',inp('due',o.due,'type="date"'))}${fld('Duración (días)',daysInp(o))}${fld('Hora',inp('inst.hour',i.hour,'type="time"'))}${fld('Número de bultos',inp('inst.bultos',i.bultos,'type="number" min="0"'))}${fld('Transportista',inp('inst.carrier',i.carrier))}
  ${fld('Operarios asignados',inp('inst.ops',i.ops,'placeholder="Ej.: Toni, Miquel"'),'s2')}${fld('Localidad',inp('loc',o.loc,'list="dl-locs"'))}${fld('Dirección',inp('addr',o.addr))}
  ${fld('Notas de instalación',`<textarea class="fi" data-f="inst.notes">${esc(i.notes)}</textarea>`,'s4')}</div>`}
  else if(tab==='log'){const h=(o.hist||[]).slice().reverse();resolveNames(h.map(x=>x.u));body=h.length?`<table class="t"><thead><tr><th style="width:160px">Fecha</th><th style="width:160px">Usuario</th><th>Cambio</th></tr></thead><tbody>${h.map(x=>`<tr><td>${fdt(x.t)}</td><td>${esc(nm(x.u))}</td><td>${esc(x.w)}</td></tr>`).join('')}</tbody></table><p class="muted small">Se guardan los últimos 80 cambios de cada orden.</p>`:'<p class="muted">Sin cambios registrados.</p>'}
@@ -775,7 +782,7 @@ function openNew(){if(!needWrite())return;const sug=suggestNum();
  ${fld('Trabajo',`<input class="fi" name="work" placeholder="Descripción del trabajo" required>`,'s4')}
  ${fld('Urgencia','<label class="chk" style="height:34px"><input type="checkbox" name="urg"> Urgente</label>')}
  ${fld('Tipo de salida',`<select class="fi" name="out">${opts(outs(),outs()[0]?.id)}</select>`)}${fld('Localidad','<input class="fi" name="loc" list="dl-locs">')}${fld('Dirección','<input class="fi" name="addr">','s2')}
- ${fld('Fecha prevista de salida','<input class="fi" type="date" name="due">')}${S.set.gcal?.on?fld('Calendario de Google',gcalSelect('name="gcalCal"','')):''}${fld('Estado de diseño',`<select class="fi" name="des">${opts(dstates(),dstates()[0]?.id)}</select>`)}${fld('Fase de producción',`<select class="fi" name="phase">${opts(phases(),firstPhase())}</select>`)}
+ ${fld('Fecha prevista de salida','<input class="fi" type="date" name="due">')}${fld('Duración (días)','<input class="fi" type="number" min="1" max="365" step="1" name="days" value="1">')}${S.set.gcal?.on?fld('Calendario de Google',gcalSelect('name="gcalCal"','')):''}${fld('Estado de diseño',`<select class="fi" name="des">${opts(dstates(),dstates()[0]?.id)}</select>`)}${fld('Fase de producción',`<select class="fi" name="phase">${opts(phases(),firstPhase())}</select>`)}
  ${fld('Ruta de archivos en el servidor','<input class="fi" name="path">')}
  ${fld('Notas','<textarea class="fi" name="notes"></textarea>','s2')}
  </form></div><div class="mfoot"><span class="muted small" style="margin-right:auto">Contacto, materiales, observaciones de fabricación, pedidos, enlaces y archivos se completan en las pestañas de la ficha.</span><button class="btn" data-a="mclose">Cancelar</button><button class="btn" id="nfOk2">${IC.check}Crear y volver a la parrilla</button><button class="btn p" id="nfOk">${IC.check}Crear y añadir materiales</button></div>`,
@@ -787,7 +794,7 @@ function openNew(){if(!needWrite())return;const sug=suggestNum();
   const go=async toMat=>{const fd=new FormData(f);const g=k=>String(fd.get(k)??'').trim();if(!g('work')&&!g('cli')){toast('Indica al menos el cliente o el trabajo.','err');return}
    let n=parseInt(g('num'),10);const want=n&&String(n)!==E('num').dataset.sug?n:null;if(want&&dupNum(want)){toast(`El número ${want} ya existe.`,'err');return}
    $$('#nfOk,#nfOk2',b).forEach(x=>x.disabled=true);let cc={};try{cc=JSON.parse(f.dataset.cc||'{}')}catch{}
-   const d={num:want,entry:g('entry'),cli:g('cli'),csub:$('#nfSubW',b).style.display==='none'?'':g('csub'),cid:E('cli').dataset.cid||'',work:g('work'),contact:cc.contact||'',phone:cc.phone||'',email:cc.email||'',urg:!!fd.get('urg'),out:g('out'),loc:loc.disabled?'':g('loc'),addr:addr.disabled?'':g('addr'),due:g('due'),des:g('des'),phase:g('phase'),gcalCal:g('gcalCal'),path:g('path'),notes:g('notes')};
+   const d={num:want,entry:g('entry'),cli:g('cli'),csub:$('#nfSubW',b).style.display==='none'?'':g('csub'),cid:E('cli').dataset.cid||'',work:g('work'),contact:cc.contact||'',phone:cc.phone||'',email:cc.email||'',urg:!!fd.get('urg'),out:g('out'),loc:loc.disabled?'':g('loc'),addr:addr.disabled?'':g('addr'),due:g('due'),days:Math.min(365,Math.max(1,Math.round(+g('days'))||1)),des:g('des'),phase:g('phase'),gcalCal:g('gcalCal'),path:g('path'),notes:g('notes')};
    const nid=await createOrder(d);if(!nid){$$('#nfOk,#nfOk2',b).forEach(x=>x.disabled=false);return}
    const o=await waitOrder(nid);toast(`Orden ${o?.num??''} creada.`,'ok');UI.flash=nid;if(UI.view!=='ordenes')location.hash='ordenes';else V.ordenes.refresh();
    if(toMat){openOrder(nid,'mat');setTimeout(()=>{if(!(getOrder(nid)?.lines||[]).length)lineAction(nid,'ladd')},150)}else modalClose()};
@@ -1075,24 +1082,31 @@ V.instalaciones={mount(){const st=UI.inst;if(!st.m)st.m=todayISO().slice(0,7);
  <select id="ityp"><option value="">Todos</option>${outsCal().map(x=>`<option value="${esc(x.id)}" ${st.t===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
  ${st.mode==='cal'?`<button class="btn sm" data-a="iprev">${IC.up.replace('M6 15l6-6 6 6','M15 6l-6 6 6 6')}</button><b id="imon" style="min-width:140px;text-align:center"></b><button class="btn sm" data-a="inext">${IC.down.replace('M6 9l6 6 6-6','M9 6l6 6-6 6')}</button><button class="btn sm" data-a="itoday">Hoy</button>`:''}
  <span class="grow"></span><span class="stats" id="istats"></span><button class="btn sm" id="iexp">${IC.dl}Exportar</button></div>${G2?`<div class="bar" style="gap:8px"><button class="btn sm" data-a="gcnow">${IC.cal}Sincronizar ahora</button><span class="small muted" id="gcst"></span></div>`:''}<div class="scrollv ed" id="ires"></div>`;if(G2)gcalStat();
- $('#ityp').onchange=e=>{st.t=e.target.value;this.refresh()};$('#iexp').onclick=()=>exportX('instalaciones_picto',this.list().map(o=>({Nº:o.num,Cliente:o.cli,Trabajo:o.work,Tipo:outOf(o.out)?.name,Localidad:o.loc,Dirección:o.addr,Fecha:fdate(o.due),Hora:o.inst?.hour||'',Operarios:o.inst?.ops||'',Bultos:o.inst?.bultos??'',Transportista:o.inst?.carrier||'',Notas:o.notes})));
+ $('#ityp').onchange=e=>{st.t=e.target.value;this.refresh()};$('#iexp').onclick=()=>exportX('instalaciones_picto',this.list().map(o=>({Nº:o.num,Cliente:o.cli,Trabajo:o.work,Tipo:outOf(o.out)?.name,Localidad:o.loc,Dirección:o.addr,Fecha:fdate(o.due),Días:daysOf(o),Hora:o.inst?.hour||'',Operarios:o.inst?.ops||'',Bultos:o.inst?.bultos??'',Transportista:o.inst?.carrier||'',Notas:o.notes})));
  this.refresh()},
  list(){const t=UI.inst.t;return[...S.orders.values()].filter(o=>o.status==='active'&&outOf(o.out)&&(!t||o.out===t))},
  refresh(){const el=$('#ires');if(!el)return;const st=UI.inst;const list=this.list();
   $('#istats').innerHTML=`<span><b>${list.length}</b> trabajos</span><span class="r"><b>${list.filter(o=>!o.due).length}</b> sin fecha</span>`;
   if(st.mode==='list'){const l=list.slice().sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.inst?.hour||'').localeCompare(b.inst?.hour||''));
-   el.innerHTML=l.length?`<table class="t" style="min-width:1300px"><thead><tr><th style="width:70px">Nº</th><th>Cliente</th><th>Trabajo</th><th style="width:100px">Tipo</th><th style="width:130px">Localidad</th><th>Dirección</th><th style="width:125px">Fecha</th><th style="width:90px">Hora</th><th>Notas</th><th style="width:140px">Operarios</th><th style="width:70px">Bultos</th><th style="width:130px">Transportista</th><th style="width:130px">Fase</th></tr></thead><tbody>
+   el.innerHTML=l.length?`<table class="t" style="min-width:1360px"><thead><tr><th style="width:70px">Nº</th><th>Cliente</th><th>Trabajo</th><th style="width:100px">Tipo</th><th style="width:130px">Localidad</th><th>Dirección</th><th style="width:125px">Fecha</th><th style="width:60px">Días</th><th style="width:90px">Hora</th><th>Notas</th><th style="width:140px">Operarios</th><th style="width:70px">Bultos</th><th style="width:130px">Transportista</th><th style="width:130px">Fase</th></tr></thead><tbody>
    ${l.map(o=>{const i=o.inst||{},ph=phaseOf(o.phase);return`<tr data-id="${esc(o._id)}"><td><button class="btn sm g" data-a="open">${esc(o.num)}</button></td><td class="b">${esc(o.cli)}</td><td>${esc(o.work)}</td><td>${esc(outOf(o.out)?.name)}</td>
    <td><input class="cell fi" data-f="loc" list="dl-locs" value="${esc(o.loc)}"></td><td><span class="duo"><input class="cell fi" data-f="addr" value="${esc(o.addr)}" title="${esc(o.addr)}">${o.addr||o.loc?`<a class="pin on" target="_blank" rel="noopener" title="Google Maps" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([o.addr,o.loc,'Mallorca'].filter(Boolean).join(', '))}">${IC.pin}</a>`:''}</span></td>
-   <td><input type="date" class="cell fi ${isOver(o)?'over':''}" data-f="due" value="${esc(o.due)}"></td><td><input type="time" class="cell fi" data-f="inst.hour" value="${esc(i.hour)}"></td><td><input class="cell fi" data-f="notes" value="${esc(o.notes)}" title="${esc(o.notes)}"></td>
+   <td><input type="date" class="cell fi ${isOver(o)?'over':''}" data-f="due" value="${esc(o.due)}"></td><td><input type="number" min="1" max="365" class="cell fi" data-f="days" value="${daysOf(o)}" title="${daysOf(o)>1&&o.due?'Hasta el '+fdate(endOf(o)):'Duración en días'}"></td><td><input type="time" class="cell fi" data-f="inst.hour" value="${esc(i.hour)}"></td><td><input class="cell fi" data-f="notes" value="${esc(o.notes)}" title="${esc(o.notes)}"></td>
    <td><input class="cell fi" data-f="inst.ops" value="${esc(i.ops)}"></td><td><input class="cell fi" type="number" min="0" data-f="inst.bultos" value="${esc(i.bultos)}"></td><td><input class="cell fi" data-f="inst.carrier" value="${esc(i.carrier)}"></td>
    <td><select class="pill" data-f="phase" style="--c:${esc(ph?.color||'#999')}">${opts(phases(),o.phase)}</select></td></tr>`}).join('')}</tbody></table>`
    :'<div class="empty">No hay entregas, recogidas, envíos ni instalaciones activas.</div>'}
   else{const[y,m]=st.m.split('-').map(Number);const first=new Date(y,m-1,1);const start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
-   $('#imon').textContent=first.toLocaleDateString('es-ES',{month:'long',year:'numeric'});const by={};for(const o of list)if(o.due)(by[o.due]=by[o.due]||[]).push(o);
-   const tdy=todayISO();let cells='';for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());const iso=d.toISOString().slice(0,10);
-    const ev=(by[iso]||[]).sort((a,b)=>(a.inst?.hour||'').localeCompare(b.inst?.hour||''));
-    cells+=`<div class="d ${+iso.slice(5,7)!==m?'out':''} ${iso===tdy?'tod':''}" data-day="${iso}"><div class="dn">${+iso.slice(8)}</div>${ev.map(o=>`<button class="ev" draggable="true" data-id="${esc(o._id)}" data-a="open" style="background:${esc(phaseOf(o.phase)?.color||'#888')}" title="${esc(`${outOf(o.out)?.name||''} · ${o.num} · ${o.cli} · ${o.work}${o.loc?' · '+o.loc:''}`)}">${o.inst?.hour?esc(o.inst.hour)+' ':''}<b>${esc(o.num)}</b> ${esc(o.cli)} · ${evLbl(o)}</button>`).join('')}</div>`;if(i>=34&&d.getMonth()!==m-1&&i%7===6)break}
+   $('#imon').textContent=first.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+   const tdy=todayISO(),dts=[];for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());dts.push(d.toISOString().slice(0,10));if(i>=34&&d.getMonth()!==m-1&&i%7===6)break}
+   const out=x=>+x.slice(5,7)!==m;let cells='';
+   // semana a semana: cada orden ocupa una fila libre y las de varios días se dibujan como una barra seguida
+   for(let w=0;w<dts.length;w+=7){const wk=dts.slice(w,w+7),rows=[];
+    const ev=list.filter(o=>o.due&&o.due<=wk[6]&&endOf(o)>=wk[0]).map(o=>({o,a:Math.max(0,wk.indexOf(o.due)),b:endOf(o)>wk[6]?6:wk.indexOf(endOf(o))}))
+     .sort((x,y)=>x.a-y.a||(y.b-y.a)-(x.b-x.a)||(x.o.inst?.hour||'').localeCompare(y.o.inst?.hour||''));
+    for(const e of ev){let r=0;while(rows[r]?.slice(e.a,e.b+1).some(Boolean))r++;rows[r]=rows[r]||Array(7).fill(null);for(let i=e.a;i<=e.b;i++)rows[r][i]=e}
+    cells+=wk.map((iso,i)=>{let last=rows.length-1;while(last>=0&&!rows[last][i])last--;
+     return`<div class="d ${out(iso)?'out':''} ${iso===tdy?'tod':''}" data-day="${iso}"><div class="dn">${+iso.slice(8)}</div>${rows.slice(0,last+1).map(r=>{const e=r[i];if(!e||e.a!==i)return'<div class="ev gap" aria-hidden="true">&nbsp;</div>';const o=e.o,n=e.b-e.a+1,nd=daysOf(o);
+      return`<button class="ev ${n>1?'multi':''} ${o.due<wk[0]?'cl':''} ${endOf(o)>wk[6]?'cr':''} ${n===1&&out(iso)?'dim':''}" draggable="true" data-id="${esc(o._id)}" data-a="open" style="--n:${n};background:${esc(phaseOf(o.phase)?.color||'#888')}" title="${esc(`${outOf(o.out)?.name||''} · ${o.num} · ${o.cli} · ${o.work}${o.loc?' · '+o.loc:''}${nd>1?' · '+spanTxt(o.due,nd):''}`)}">${o.inst?.hour?esc(o.inst.hour)+' ':''}<b>${esc(o.num)}</b> ${esc(o.cli)} · ${evLbl(o)}${nd>1?` · ${nd} días`:''}</button>`}).join('')}</div>`}).join('')}
    const nod=list.filter(o=>!o.due);
    el.innerHTML=`<div class="calg">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<div class="dh">${d}</div>`).join('')}${cells}</div>${nod.length?`<h3 style="margin:16px 0 6px">Sin fecha (${nod.length})</h3><div>${nod.map(o=>`<button class="ev" draggable="true" style="display:inline-block;width:auto;margin-right:6px;background:${esc(phaseOf(o.phase)?.color||'#888')}" data-id="${esc(o._id)}" data-a="open" title="${esc(`${outOf(o.out)?.name||''} · ${o.work}`)}"><b>${esc(o.num)}</b> ${esc(o.cli)} · ${evLbl(o)}</button>`).join('')}</div>`:''}`}},
  click(act,a){const st=UI.inst;if(act==='imode'){st.mode=a.dataset.m;LS.set('instMode',st.mode);this.mount()}
@@ -1100,12 +1114,14 @@ V.instalaciones={mount(){const st=UI.inst;if(!st.m)st.m=todayISO().slice(0,7);
   if(act==='itoday'){st.m=todayISO().slice(0,7);this.refresh()}}};
 
 // arrastrar una orden a otro día del calendario (también desde «Sin fecha»)
-let evDrag=null;const dayOff=()=>$$('.calg .drop').forEach(x=>x.classList.remove('drop'));
-document.addEventListener('dragstart',e=>{const b=e.target.closest?.('.ev[data-id]');evDrag=b?b.dataset.id:null;if(b){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',b.textContent)}});
+// en las barras de varios días cuenta el día por el que se coge: evGrab = días desde el primero
+let evDrag=null,evGrab=0,evDrop='';const dayOff=()=>{evDrop='';$$('.calg .drop').forEach(x=>x.classList.remove('drop'))};
+const dayAt=e=>document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.matches('.calg [data-day]'))?.dataset.day||'';
+document.addEventListener('dragstart',e=>{const b=e.target.closest?.('.ev[data-id]');evDrag=b?b.dataset.id:null;evGrab=0;if(b){const o=getOrder(evDrag),d=dayAt(e);if(o?.due&&d)evGrab=Math.min(daysOf(o)-1,Math.max(0,Math.round((Date.parse(d)-Date.parse(o.due))/864e5)));e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',b.textContent)}});
 document.addEventListener('dragend',()=>{evDrag=null;dayOff()});
-document.addEventListener('dragover',e=>{if(!evDrag)return;const d=e.target.closest?.('[data-day]');if(!d){dayOff();return}e.preventDefault();if(!d.classList.contains('drop')){dayOff();d.classList.add('drop')}});
-document.addEventListener('drop',e=>{const id=evDrag,d=e.target.closest?.('[data-day]');if(!id)return;evDrag=null;dayOff();if(!d)return;e.preventDefault();const o=getOrder(id),day=d.dataset.day;if(!o||o.due===day||!needWrite())return;
- saveOrder(id,{due:day},`Fecha salida: ${fdate(o.due)||'(vacía)'} → ${fdate(day)}`);toast(`Orden ${o.num} pasada al ${fdate(day)}.`,'ok')});
+document.addEventListener('dragover',e=>{if(!evDrag)return;const d=dayAt(e);if(!d){dayOff();return}e.preventDefault();if(d===evDrop)return;dayOff();evDrop=d;const a=dayAdd(d,-evGrab),z=dayAdd(a,daysOf(getOrder(evDrag))-1);$$('.calg [data-day]').forEach(x=>x.classList.toggle('drop',x.dataset.day>=a&&x.dataset.day<=z))});
+document.addEventListener('drop',e=>{const id=evDrag;if(!id)return;const d=dayAt(e);evDrag=null;dayOff();if(!d)return;e.preventDefault();const o=getOrder(id),day=dayAdd(d,-evGrab);if(!o||o.due===day||!needWrite())return;
+ saveOrder(id,{due:day},`Fecha salida: ${fdate(o.due)||'(vacía)'} → ${fdate(day)}`);toast(`Orden ${o.num} pasada al ${spanTxt(day,daysOf(o))}.`,'ok')});
 
 /* ================= aviso de la mañana ================= */
 const MORN=[['week','Órdenes de esta semana','Entregas, recogidas, envíos e instalaciones de hoy, mañana y el resto de la semana',1],['late','Órdenes atrasadas','Con la fecha de salida ya pasada y sin entregar',1],['urg','Órdenes urgentes','Marcadas como URG y sin terminar',1],
@@ -1116,7 +1132,7 @@ const mornCfg=()=>S.set.morning||{on:true,from:'05:00',to:'14:00',users:['paup81
 const mornMine=()=>window.PICTO_FB&&S.me?mornCfg().users.find(u=>u.e===String(S.me).toLowerCase()):null;
 let mornA=null;
 const mornKey=()=>'morn.'+S.me;
-const isoAdd=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const isoAdd=dayAdd;
 // una vez al día por usuario y dispositivo, dentro del horario; también si la web se quedó abierta de ayer
 function mornTick(){if(mornA||!S.ready||!S.ordOK||document.hidden)return;const c=mornCfg(),u=mornMine();if(!c.on||!u||LS.get(mornKey(),'')===todayISO())return;
  const h=new Date().toTimeString().slice(0,5);if(h<(c.from||'00:00')||h>=(c.to||'23:59'))return;
@@ -1126,9 +1142,9 @@ if(window.PICTO_FB)setInterval(mornTick,3000);
 function mornData(a){const t=todayISO(),dow=(new Date(t+'T12:00:00').getDay()+6)%7,end=isoAdd(t,6-dow);
  const act=[...S.orders.values()].filter(o=>o.status==='active');const fin=o=>!!phaseOf(o.phase)?.final;
  const todo=act.filter(o=>o.disp?.st!=='done'&&!(fin(o)&&!modeOf(o)));
- const days=[];for(let d=t;d<=end;d=isoAdd(d,1))days.push({d,l:todo.filter(o=>o.due===d).sort((x,y)=>(y.urg?1:0)-(x.urg?1:0)||(x.inst?.hour||'99').localeCompare(y.inst?.hour||'99')||x.num-y.num)});
+ const days=[];for(let d=t;d<=end;d=isoAdd(d,1))days.push({d,l:todo.filter(o=>o.due&&o.due<=d&&endOf(o)>=d).sort((x,y)=>(y.urg?1:0)-(x.urg?1:0)||(x.inst?.hour||'99').localeCompare(y.inst?.hour||'99')||x.num-y.num)});
  const tiles=[];const add=(k,n,one,many,sub,go,c,l)=>{if(a[k]&&n)tiles.push({k,n,t:n===1?one:many,sub,go,c,l})};
- const late=todo.filter(o=>o.due&&o.due<t).sort((x,y)=>x.due.localeCompare(y.due));add('late',late.length,'orden atrasada','órdenes atrasadas','','','#E53935',late);
+ const late=todo.filter(o=>o.due&&endOf(o)<t).sort((x,y)=>x.due.localeCompare(y.due));add('late',late.length,'orden atrasada','órdenes atrasadas','','','#E53935',late);
  const urg=todo.filter(o=>o.urg&&!fin(o));add('urg',urg.length,'orden urgente','órdenes urgentes','','','#E53935',urg);
  add('bill',[...S.orders.values()].filter(o=>o.status==='bill').length,'orden pendiente de facturar','órdenes pendientes de facturar','','facturar','#7351B5');
  const q=l=>l.reduce((n,x)=>n+Math.max(1,Math.round(num(x.c.qty))||1),0);const cp=q(allCuts(['pend'])),ct=q(allCuts(['taller']));
@@ -1139,13 +1155,13 @@ function mornData(a){const t=todayISO(),dow=(new Date(t+'T12:00:00').getDay()+6)
  const nd=todo.filter(o=>!o.due);add('nodate',nd.length,'orden sin fecha','órdenes sin fecha','','','#607D8B',nd);
  return{t,days,tiles}}
 const mornLong=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
-function mornRow(o,date){const ph=phaseOf(o.phase);const sub=[outOf(o.out)?.name,o.loc,o.inst?.hour].filter(Boolean).join(' · ');
+function mornRow(o,date,day){const nd=daysOf(o);const ph=phaseOf(o.phase);const sub=[outOf(o.out)?.name,o.loc,o.inst?.hour,nd>1&&(day?`día ${Math.round((Date.parse(day)-Date.parse(o.due))/864e5)+1} de ${nd}`:`${nd} días`)].filter(Boolean).join(' · ');
  return`<button class="mor" data-a="open" data-id="${esc(o._id)}"><b class="mon">${esc(o.num)}</b><span class="mot"><b>${esc(o.cli||'Sin cliente')}</b>${o.urg?'<i class="mou">URG</i>':''}<span>${esc(o.work||'')}</span><small>${date&&o.due?`<em>${fdate(o.due)}</em> · `:''}${esc(sub)}</small></span><span class="moph" style="background:${esc(ph?.color||'#888')}">${esc(ph?.name||'')}</span></button>`}
 function mornDraw(){const w=$('#morn');if(!w||!mornA)return;const{t,days,tiles}=mornData(mornA);const top=$('.mobody',w)?.scrollTop||0;const open=new Set($$('details[open]',w).map(x=>x.dataset.k));
  const nom=String(S.meP?.name||'').split(/[\s@]/)[0];const[hoy,man,...rest]=days;const cnt=n=>n===1?'1 trabajo':n+' trabajos';const rs=rest.filter(x=>x.l.length);
- const h=new Date().getHours();const wk=mornA.week?`<section class="mow"><div class="mohoy"><h3>HOY<span>${esc(mornLong(t))}</span><em>${cnt(hoy.l.length)}</em></h3>${hoy.l.length?hoy.l.map(o=>mornRow(o)).join(''):'<p>Hoy no hay ninguna salida prevista.</p>'}</div>
-  ${man?`<div class="moday"><h3>MAÑANA<span>${esc(mornLong(man.d))}</span><em>${cnt(man.l.length)}</em></h3>${man.l.length?man.l.map(o=>mornRow(o)).join(''):'<p>Nada previsto.</p>'}</div>`:''}
-  ${rest.length?`<h4>Resto de la semana</h4>${rs.length?rs.map(x=>`<div class="moday"><h3>${esc(mornLong(x.d))}<em>${cnt(x.l.length)}</em></h3>${x.l.map(o=>mornRow(o)).join('')}</div>`).join(''):'<p>No hay nada más previsto esta semana.</p>'}`:''}</section>`:'';
+ const h=new Date().getHours();const wk=mornA.week?`<section class="mow"><div class="mohoy"><h3>HOY<span>${esc(mornLong(t))}</span><em>${cnt(hoy.l.length)}</em></h3>${hoy.l.length?hoy.l.map(o=>mornRow(o,false,t)).join(''):'<p>Hoy no hay ninguna salida prevista.</p>'}</div>
+  ${man?`<div class="moday"><h3>MAÑANA<span>${esc(mornLong(man.d))}</span><em>${cnt(man.l.length)}</em></h3>${man.l.length?man.l.map(o=>mornRow(o,false,man.d)).join(''):'<p>Nada previsto.</p>'}</div>`:''}
+  ${rest.length?`<h4>Resto de la semana</h4>${rs.length?rs.map(x=>`<div class="moday"><h3>${esc(mornLong(x.d))}<em>${cnt(x.l.length)}</em></h3>${x.l.map(o=>mornRow(o,false,x.d)).join('')}</div>`).join(''):'<p>No hay nada más previsto esta semana.</p>'}`:''}</section>`:'';
  const tl=tiles.length?`<section class="mot2"><h4>Pendiente</h4>${tiles.map(x=>{const b=`<b>${x.n}</b><span>${esc(x.t)}${x.sub?`<small>${esc(x.sub)}</small>`:''}</span>`;return x.l?`<details data-k="${x.k}" ${open.has(x.k)?'open':''} style="--c:${x.c}"><summary class="motile">${b}<i>${IC.down}</i></summary>${x.l.map(o=>mornRow(o,true)).join('')}</details>`:`<button class="motile" data-mo="go" data-go="${x.go}" style="--c:${x.c}">${b}<i>${IC.ext}</i></button>`}).join('')}</section>`:'';
  w.innerHTML=`<div class="mobox ${wk&&tl?'':'one'}" role="dialog" aria-modal="true" aria-label="Resumen del día"><header><div><h2>${h<14?'Buenos días':h<21?'Buenas tardes':'Buenas noches'}${nom?', '+esc(nom):''}</h2><p>${esc(mornLong(t))}</p></div><button data-mo="close" aria-label="Cerrar">${IC.x}</button></header><div class="mobody">${wk}${tl}${!wk&&!tl?'<p>No hay nada pendiente.</p>':''}</div><footer><span>Pulsa una orden para abrir su ficha.</span><button class="btn p" data-mo="close">${IC.check}Entendido</button></footer></div>`;$('.mobody',w).scrollTop=top}
 function mornShow(a){mornA=a;let w=$('#morn');if(!w){w=document.createElement('div');w.id='morn';document.body.appendChild(w)}mornDraw();$('footer .btn',w).focus({preventScroll:true})}
@@ -1477,27 +1493,29 @@ document.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-gsup
 
 /* ================= Google Calendar y avisos por email ================= */
 const GC='Google Calendar',GM='Gmail',APP_URL=window.PICTO_URL||'https://claude.ai/artifact/VTMvhwq2YRcsdUA3X7Eo3t';
-const GKEYS=['due','cli','work','num','out','gcalCal','status','loc','addr'];
+const GKEYS=['due','days','cli','work','num','out','gcalCal','status','loc','addr'];
 const gtimers={};
-const nextDay=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);return x.toISOString().slice(0,10)};
 const evTitle=o=>[o.num,o.cli,o.work].map(x=>String(x??'').replace(/\s+/g,' ').trim()).filter(Boolean).join(' - ');
 const calName=id=>(S.set.gcal?.cals||[]).find(c=>c.id===id)?.name||id;
 function gcalTarget(o){const g=S.set.gcal||{};if(o.gcalCal==='none')return'';return o.gcalCal||g.byOut?.[o.out]||g.def||''}
-function gcalWanted(o){const g=S.set.gcal||{};if(!g.on||o.status==='trash'||!o.due)return null;const cal=gcalTarget(o);return cal?{cal,date:o.due,title:evTitle(o)}:null}
+function gcalWanted(o){const g=S.set.gcal||{};if(!g.on||o.status==='trash'||!o.due)return null;const cal=gcalTarget(o);return cal?{cal,date:o.due,days:daysOf(o),title:evTitle(o)}:null}
 function evDesc(o){const ot=outOf(o.out);return[`Orden ${o.num}`,o.cli&&`Cliente: ${o.cli}`,o.work&&`Trabajo: ${o.work}`,ot&&`Salida: ${ot.name}`,(o.addr||o.loc)&&`Dirección: ${[o.addr,o.loc].filter(Boolean).join(', ')}`,o.contact&&`Contacto: ${[o.contact,o.phone].filter(Boolean).join(' · ')}`,o.notes&&`Notas: ${o.notes}`,`Ver en PICTO Órdenes: ${APP_URL}`].filter(Boolean).join('\n')}
 function findId(p){if(!p||typeof p!=='object')return null;if(typeof p.id==='string')return p.id;if(typeof p.eventId==='string')return p.eventId;for(const k of['event','result','data'])if(p[k]){const r=findId(p[k]);if(r)return r}return null}
 function mcpMsg(e,srv){const c=e?.code;if(window.PICTO_FB&&(c==='needs_reauth'||c==='server_not_connected'))return 'pulsa «Conectar Google» arriba a la derecha y vuelve a intentarlo';return c==='needs_reauth'?`vuelve a conectar ${srv} en Claude › Ajustes › Conectores`:c==='server_not_connected'?`conecta ${srv} en Claude › Ajustes › Conectores`:c==='not_in_manifest'||c==='approval_required'?`falta tu permiso para que la página use ${srv}`:c==='selection_required'?`elige qué cuenta de ${srv} usar`:c==='tool_error'?String(e.message||'error de Google').slice(0,160):c==='server_unavailable'?`${srv} no responde, inténtalo en un momento`:(c||e?.message||'error')}
 function gcalSchedule(id){if(!S.set.gcal?.on)return;clearTimeout(gtimers[id]);gtimers[id]=setTimeout(()=>gcalSync(id),1200)}
 const rawSave=(id,patch)=>enqueue('orders/'+id,()=>S.db.doc('orders/'+id).update(patch));
 /* --- sincronización en los dos sentidos (web propia) ---
-   o.gev.date / o.gev.cal = lo último que quedó igual en los dos sitios. Comparando con eso se sabe quién ha cambiado. */
+   o.gev.date / o.gev.days / o.gev.cal = lo último que quedó igual en los dos sitios. Comparando con eso se sabe quién ha cambiado. */
 const GTZ='Europe/Madrid',G2=!!window.PICTO_FB,gbusy=new Set(),gcache=new Map(),gsince={},gretry={};
 const evDate=ev=>String(ev?.start?.date||ev?.start?.dateTime||'').slice(0,10);
-const addDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
-// mueve el evento de día conservando su hora y su duración
-function evMove(ev,date){const n=Math.round((Date.parse(date)-Date.parse(evDate(ev)))/864e5);
- if(ev.start.dateTime){const mv=x=>({dateTime:addDays(x.slice(0,10),n)+x.slice(10,19),timeZone:GTZ});return{start:mv(ev.start.dateTime),end:mv(ev.end.dateTime)}}
- const end=addDays(ev.end?.date||date,n);return{start:{date},end:{date:end>date?end:nextDay(date)}}}
+// días que ocupa el evento en Google (en los de día completo, la fecha final de Google es el día siguiente al último)
+function evDays(ev){const a=evDate(ev);if(!a)return 1;const z=String(ev.end?.date||ev.end?.dateTime||'');if(!z)return 1;
+ const n=Math.round((Date.parse(z.slice(0,10))-Date.parse(a))/864e5);return Math.max(1,ev.start.date||z.slice(11,16)==='00:00'?n:n+1)}
+// mueve el evento de día conservando su hora; la duración solo cambia si se ha cambiado en la orden
+function evMove(ev,date,days){
+ if(ev.start.dateTime){const h=x=>x.slice(10,19),t=(d,x)=>({dateTime:d+x,timeZone:GTZ});const hs=h(ev.start.dateTime),he=h(ev.end.dateTime);const mid=he.slice(1,6)==='00:00';
+  const z=dayAdd(date,mid?days:days-1);return{start:t(date,hs),end:t(z,z===date&&he<=hs?'T23:59:00':he)}}
+ return{start:{date},end:{date:dayAdd(date,days)}}}
 function gcalAll(){const g=S.set.gcal||{};const c=new Set([g.def,...Object.values(g.byOut||{})]);for(const o of S.orders.values()){c.add(o.gev?.cal);c.add(o.gcalCal)}c.delete('none');return[...c].filter(Boolean)}
 // busca el evento en su calendario y, si no está, en los demás (por si se ha pasado a otro). null = borrado
 async function gcalFind(gev){for(const cal of new Set([gev.cal,...gcalAll()])){
@@ -1508,19 +1526,21 @@ async function gcalFind(gev){for(const cal of new Set([gev.cal,...gcalAll()])){
 function gcalDiff(o,ev){const b=o.gev,d=evDate(ev),p={},w=[];
  if(ev.cal!==b.cal){p.gcalCal=gcalTarget({...o,gcalCal:''})===ev.cal?'':ev.cal;w.push(`pasada a «${calName(ev.cal)}»`)}
  if(d&&d!==b.date&&o.due&&o.due!==d&&(o.due===b.date||Date.parse(ev.updated)>(o.upd||0))){p.due=d;w.push(`fecha ${fdate(o.due)} → ${fdate(d)}`)}
- const due=p.due||o.due;return{p,w,gev:{...b,cal:ev.cal,date:d===due?d:b.date,del:null,err:null}}}
+ const ed=evDays(ev),od=daysOf(o),bd=b.days||1;
+ if(ed!==bd&&ed!==od&&(od===bd||Date.parse(ev.updated)>(o.upd||0))){p.days=ed;w.push(`duración ${od} → ${ed} ${ed===1?'día':'días'}`)}
+ const due=p.due||o.due;return{p,w,gev:{...b,cal:ev.cal,date:d===due?d:b.date,days:ed===(p.days||od)?ed:bd,del:null,err:null}}}
 async function gcalLock(id){try{return(await S.db.doc('locks/gcal-'+id).acquire({holder:S.tab,ttlMs:20000})).acquired}catch{return false}}
 async function gcalFresh(id){const d=await S.db.doc('orders/'+id).get({source:'server'});return d.exists?{...d.data(),_id:id}:null}
 async function gcalApply(o,ev){const{p,w,gev}=gcalDiff(o,ev);
  if(w.length){await saveOrder(o._id,{...p,gev},'Google Calendar: '+w.join(', '));toast(`Orden ${o.num}: ${w.join(', ')} (desde Google Calendar).`,'ok')}
- else if(gev.date!==o.gev.date||o.gev.del||o.gev.err)await rawSave(o._id,{gev});
+ else if(gev.date!==o.gev.date||gev.days!==o.gev.days||o.gev.del||o.gev.err)await rawSave(o._id,{gev});
  return{...o,...p,gev}}
 // Google → web: un evento ha cambiado
 async function gcalFromGoogle(id){if(gbusy.has(id))return;gbusy.add(id);
  try{if(!await gcalLock(id))return;const o=await gcalFresh(id);if(!o?.gev?.id||!['active','bill'].includes(o.status))return;
   const ev=await gcalFind(o.gev);
   if(!ev){if(!o.gev.del){await rawSave(id,{gev:{del:Date.now()}});toast(`El evento de la orden ${o.num} se ha borrado en Google Calendar. La orden no se ha tocado.`,'err')}return}
-  const n=await gcalApply(o,ev);if(n.due!==n.gev.date)gcalSchedule(id)}
+  const n=await gcalApply(o,ev);if(n.due!==n.gev.date||daysOf(n)!==n.gev.days)gcalSchedule(id)}
  finally{gbusy.delete(id)}}
 let gpull=false;
 let gst={t:0,msg:'',err:false};
@@ -1539,9 +1559,11 @@ async function gcalPull(){if(!G2||gpull)return;const why=gcalWhy();if(why){gcalS
    catch(e){if(e?.code==='needs_reauth'){gcalSay('sin conectar, pulsa «Conectar Google»',true);return}console.warn('Calendar',cal,e);bad.push(`${calName(cal)}: ${mcpMsg(e,GC)}`)}}
   const act=[...S.orders.values()].filter(o=>['active','bill'].includes(o.status));
   for(const o of act){const g=o.gev;if(!g)continue;const ev=g.id&&gcache.get(g.id);
-   if(ev&&(ev.status==='cancelled'?!g.del:(evDate(ev)!==g.date||ev.cal!==g.cal||g.del))){try{await gcalFromGoogle(o._id);nc++}catch(e){console.warn(e);bad.push(`orden ${o.num}: ${mcpMsg(e,GC)}`)}continue}
+   // enlaces anteriores a la duración: se lee una vez el evento para traer los días que ya tenga en Google
+   const old=g.id&&!ev&&!g.del&&g.days===undefined&&ok.has(g.cal);
+   if(old||ev&&(ev.status==='cancelled'?!g.del:(evDate(ev)!==g.date||evDays(ev)!==g.days||ev.cal!==g.cal||g.del))){try{await gcalFromGoogle(o._id);nc++}catch(e){console.warn(e);bad.push(`orden ${o.num}: ${mcpMsg(e,GC)}`)}continue}
    // web → Google: cambios que no llegaron a subirse (p. ej. Google estaba sin conectar)
-   const w=gcalWanted(o);const pend=g.err||(g.id&&(w?w.date!==g.date||(!g.del&&(w.cal!==g.cal||w.title!==g.title)):!g.del));
+   const w=gcalWanted(o);const pend=g.err||(g.id&&(w?w.date!==g.date||w.days!==(g.days||1)||(!g.del&&(w.cal!==g.cal||w.title!==g.title)):!g.del));
    if(pend&&(!g.id||ok.has(g.cal))&&Date.now()-(gretry[o._id]||0)>6e5){gretry[o._id]=Date.now();await gcalSync(o._id);nc++}}
   const sin=act.filter(o=>o.status==='active'&&!o.gev?.id&&gcalWanted(o)).map(o=>o.num);
   if(bad.length)gcalSay('error en '+bad.join(' · '),true);
@@ -1552,7 +1574,7 @@ if(G2){setInterval(gcalPull,30000);setTimeout(gcalPull,6000);addEventListener('f
 async function gcalSync(id,manual){if(gbusy.has(id)){setTimeout(()=>gcalSync(id,manual),1500);return}gbusy.add(id);try{await gcalPush(id,manual)}finally{gbusy.delete(id)}}
 async function gcalPush(id,manual){let o=getOrder(id);if(!o)return;let want=gcalWanted(o);let cur=o.gev?.id?o.gev:null;
  if(!want&&!cur){if(o.gev?.err)await rawSave(id,{gev:null});return}
- if(want&&cur&&cur.date===want.date&&(cur.del||(cur.cal===want.cal&&cur.title===want.title))&&!o.gev.err&&!manual)return;
+ if(want&&cur&&cur.date===want.date&&(cur.days||1)===want.days&&(cur.del||(cur.cal===want.cal&&cur.title===want.title))&&!o.gev.err&&!manual)return;
  if(!S.mcp){if(manual)toast('Google Calendar no está disponible en esta vista.','err');return}
  try{const r=await S.db.doc('locks/gcal-'+id).acquire({holder:S.tab,ttlMs:20000});if(!r.acquired){setTimeout(()=>gcalSync(id,manual),4000);return}}catch{}
  try{let live=null;
@@ -1562,19 +1584,19 @@ async function gcalPush(id,manual){let o=getOrder(id);if(!o)return;let want=gcal
    if(!live)cur=null;else if(!want)cur={...cur,cal:live.cal}}
   let gev=cur?{...cur,err:null,del:null}:null;
   if(cur&&(!want||cur.cal!==want.cal)){try{await S.mcp.callTool(GC,'delete_event',{calendarId:cur.cal,eventId:cur.id,notificationLevel:'NONE'})}catch(e){if(e?.code!=='tool_error'||e?.status===403)throw e}gev=null}
-  if(want){const o2=getOrder(id)||o;const body={calendarId:want.cal,summary:want.title,allDay:true,startTime:want.date+'T00:00:00',endTime:nextDay(want.date)+'T00:00:00',description:evDesc(o2),location:[o2.addr,o2.loc].filter(Boolean).join(', '),notificationLevel:'NONE'};
-   if(live)body.times=evMove(live,want.date);
+  if(want){const o2=getOrder(id)||o;const body={calendarId:want.cal,summary:want.title,allDay:true,startTime:want.date+'T00:00:00',endTime:dayAdd(want.date,want.days)+'T00:00:00',description:evDesc(o2),location:[o2.addr,o2.loc].filter(Boolean).join(', '),notificationLevel:'NONE'};
+   if(live)body.times=evMove(live,want.date,want.days);
    if(gev){try{await S.mcp.callTool(GC,'update_event',{...body,eventId:gev.id})}catch(e){if(G2?(e?.status===404||e?.status===410):e?.code==='tool_error')gev=null;else throw e}}
    if(!gev){const r=await S.mcp.callTool(GC,'create_event',{...body,useDefaultReminders:false});const eid=findId(r?.payload);if(!eid)throw{code:'tool_error',message:'Google no devolvió el identificador del evento'};gev={id:eid}}
-   gev={...gev,cal:want.cal,date:want.date,title:want.title,t:Date.now(),by:S.me,err:null,del:null}}
-  await rawSave(id,{gev:gev||null});if(manual)toast(gev?`Evento en «${calName(gev.cal)}» el ${fdate(gev.date)}.`:'Evento quitado del calendario.','ok')}
+   gev={...gev,cal:want.cal,date:want.date,days:want.days,title:want.title,t:Date.now(),by:S.me,err:null,del:null}}
+  await rawSave(id,{gev:gev||null});if(manual)toast(gev?`Evento en «${calName(gev.cal)}» el ${spanTxt(gev.date,gev.days||1)}.`:'Evento quitado del calendario.','ok')}
  catch(e){console.warn(e);const m=mcpMsg(e,GC);const same=o.gev?.err===m;await rawSave(id,{gev:{...(o.gev||{}),err:m,t:Date.now()}});if(manual||!same)toast(`Google Calendar (orden ${o.num}): ${m}`,'err')}}
 async function gcalDeleteFor(o){if(!o?.gev?.id||!S.mcp)return;try{await S.mcp.callTool(GC,'delete_event',{calendarId:o.gev.cal,eventId:o.gev.id,notificationLevel:'NONE'})}catch(e){if(e?.code!=='tool_error')console.warn(e)}}
 function gcalStatus(o){const g=S.set.gcal||{};if(!g.on)return'<span class="muted small">Sincronización con Google Calendar desactivada (Ajustes).</span>';
  const t=gcalTarget(o);const ev=o.gev;
  if(ev?.err)return`<span style="color:var(--red)" class="small"><b>No sincronizado:</b> ${esc(ev.err)}</span> <button class="btn sm" data-a="gcsync">Reintentar</button>`;
  if(ev?.id&&ev.del)return`<span class="small" style="color:var(--red)">El evento se borró en Google Calendar.</span> <button class="btn sm" data-a="gcsync">Volver a crearlo</button>`;
- if(ev?.id)return`<span class="small" style="color:var(--green)">✓ En «${esc(calName(ev.cal))}» el ${fdate(ev.date)}</span> <button class="btn sm ghost" data-a="gcsync">Sincronizar</button>`;
+ if(ev?.id)return`<span class="small" style="color:var(--green)">✓ En «${esc(calName(ev.cal))}» el ${spanTxt(ev.date,ev.days||1)}</span> <button class="btn sm ghost" data-a="gcsync">Sincronizar</button>`;
  if(!o.due)return'<span class="muted small">Se creará el evento al poner fecha de salida.</span>';
  if(!t)return'<span class="muted small">Sin calendario elegido.</span>';
  return`<span class="muted small">Pendiente de crear en «${esc(calName(t))}».</span> <button class="btn sm" data-a="gcsync">Crear ahora</button>`}
@@ -1592,7 +1614,7 @@ async function sendMail(ev,id,extra={},test){const c=notifCfg(ev);const to=(c.to
  if(!to.length)return toast(`Añade algún correo para «${def[1]}».`,'err');if(!S.mcp)return toast('Gmail no está disponible en esta vista.','err');
  const o=test?{num:'0000',cli:'Cliente de prueba',work:'Prueba de aviso',out:outs()[0]?.id,due:todayISO(),phase:firstPhase(),des:dstates()[0]?.id,notes:'Correo de prueba de PICTO Órdenes.',lines:[]}:(extra.o||getOrder(id)||await waitOrder(id));if(!o)return;
  const ot=outOf(o.out),ph=phaseOf(o.phase),ds=dsOf(o.des),d=o.disp||{};
- const rows=[['Nº de orden',o.num],['Cliente',o.cli],['Subcódigo',o.csub],['Trabajo',o.work],['Contacto',[o.contact,o.phone,o.email].filter(Boolean).join(' · ')],['Tipo de salida',ot?.name],['Localidad',o.loc],['Dirección',o.addr],['Fecha prevista de salida',fdate(o.due)],['Urgente',o.urg?'SÍ':''],['Fase',ph?.name],['Estado de diseño',ds?.name],['Ruta en el servidor',o.path],['Notas',o.notes]];
+ const rows=[['Nº de orden',o.num],['Cliente',o.cli],['Subcódigo',o.csub],['Trabajo',o.work],['Contacto',[o.contact,o.phone,o.email].filter(Boolean).join(' · ')],['Tipo de salida',ot?.name],['Localidad',o.loc],['Dirección',o.addr],['Fecha prevista de salida',spanTxt(o.due,daysOf(o))],['Urgente',o.urg?'SÍ':''],['Fase',ph?.name],['Estado de diseño',ds?.name],['Ruta en el servidor',o.path],['Notas',o.notes]];
  const ex=[];if(extra.from||extra.to)ex.push(['Diseño',`${extra.from||'—'} → ${extra.to||'—'}`]);if(extra.names)ex.push(['Añadido',extra.names]);
  if(ev.endsWith('_env')||(ev.startsWith('done')&&d.carrier))ex.push(['Transportista',d.carrier],['Nº de seguimiento',d.tracking],['Bultos',d.bultos],['Dimensiones',d.dims],['Peso',d.peso&&d.peso+' kg'],['Fecha de envío',fdate(d.date)]);
  if(ev==='done_ent'||ev==='done_rec')ex.push(['Fecha',fdate(d.date)],[ev==='done_rec'?'Recogido por':'Entregado por',d.who]);if(d.notes&&ev.startsWith('done'))ex.push(['Observaciones de salida',d.notes]);
@@ -1804,7 +1826,7 @@ async function save(filename,data){if(!S.dl){toast('Las descargas no están disp
 function exportX(name,rows){if(!needX())return;if(!rows.length)return toast('No hay datos que exportar.','err');const ws=XLSX.utils.json_to_sheet(rows);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Datos');
  save(`${name}_${todayISO()}.xlsx`,new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})))}
 function exportOrders(list,name){exportX(name,list.sort((a,b)=>b.num-a.num).map(o=>({Nº:o.num,Cliente:o.cli,Trabajo:o.work,Salida:outOf(o.out)?.name||'',Localidad:o.loc,Dirección:o.addr,Diseño:dsOf(o.des)?.name||'',Fase:phaseOf(o.phase)?.name||'',URG:o.urg?'Sí':'',
- 'Fecha entrada':fdate(o.entry),'Fecha salida':fdate(o.due),Notas:o.notes,'Obs. fabricación':o.mfg,'Ruta servidor':o.path,Materiales:(o.lines||[]).map(l=>[l.uds&&l.uds+'u',l.w&&l.h&&l.w+'×'+l.h,l.matT,l.lamT,l.sopT,l.esp&&l.esp+'mm',l.acaT].filter(Boolean).join(' ')).join(' | '),
+ 'Fecha entrada':fdate(o.entry),'Fecha salida':fdate(o.due),Días:daysOf(o),Notas:o.notes,'Obs. fabricación':o.mfg,'Ruta servidor':o.path,Materiales:(o.lines||[]).map(l=>[l.uds&&l.uds+'u',l.w&&l.h&&l.w+'×'+l.h,l.matT,l.lamT,l.sopT,l.esp&&l.esp+'mm',l.acaT].filter(Boolean).join(' ')).join(' | '),
  'm² total':+(o.lines||[]).reduce((s,l)=>s+m2(l),0).toFixed(2),Proveedores:supsOf(o).join(', '),Terminada:fd(o.finAt)})))}
 function importFile(fn){if(!needX()||!needWrite())return;const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv,.ods';
  i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const buf=await f.arrayBuffer();const wb=XLSX.read(buf,{type:'array',cellDates:true});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
@@ -1869,7 +1891,7 @@ async function pdfOrders(list){list=list.filter(Boolean);if(!list.length)return;
   if(ph){const x=o.urg?mg+29:mg;doc.setFillColor(...hexRgb(ph.color));doc.roundedRect(x,y,42,7,3.5,3.5,'F');doc.setTextColor(255);doc.setFontSize(9);doc.text(ph.name,x+21,y+5,{align:'center'})}
   y+=10;const ot=outOf(o.out);
   doc.autoTable({startY:y,theme:'grid',margin:{left:mg,right:mg},styles:{fontSize:9.5,cellPadding:1.8,textColor:30,lineColor:210},columnStyles:{0:{fontStyle:'bold',fillColor:[243,240,250],cellWidth:30},2:{fontStyle:'bold',fillColor:[243,240,250],cellWidth:30}},
-   body:[['Cliente',[o.cli,o.csub].filter(Boolean).join(' · '),'Fecha salida',fdate(o.due)||'—'],['Contacto',[o.contact,o.phone].filter(Boolean).join(' · '),'Tipo de salida',ot?.name||''],['Trabajo',{content:o.work||'',colSpan:3,styles:{fontStyle:'bold',fontSize:11}}],
+   body:[['Cliente',[o.cli,o.csub].filter(Boolean).join(' · '),'Fecha salida',spanTxt(o.due,daysOf(o))||'—'],['Contacto',[o.contact,o.phone].filter(Boolean).join(' · '),'Tipo de salida',ot?.name||''],['Trabajo',{content:o.work||'',colSpan:3,styles:{fontStyle:'bold',fontSize:11}}],
     ['Localidad',o.loc||'','Fecha entrada',fdate(o.entry)],['Dirección',{content:o.addr||'',colSpan:3}],['Ruta archivos',{content:o.path||'',colSpan:3,styles:{font:'courier',fontSize:8.5}}]]});
   y=doc.lastAutoTable.finalY+5;const L=o.lines||[];
   doc.autoTable({startY:y,theme:'grid',margin:{left:mg,right:mg},headStyles:{fillColor:P,fontSize:7.5,halign:'center'},styles:{fontSize:7.5,cellPadding:1.3,lineColor:210,overflow:'linebreak'},

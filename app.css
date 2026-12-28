@@ -555,3 +555,11 @@ button.ipend{cursor:pointer}button.ipend:hover small{text-decoration:underline}
 .btn.nent.on{background:var(--green);border-color:var(--green);color:#fff}.sbig.neon{border-color:var(--green);color:var(--green)}
 .netag{display:inline-flex;align-items:center;gap:2px;flex:none;background:var(--green);color:#fff;border-radius:5px;font-size:11px;font-weight:700;line-height:17px;padding:0 5px 0 3px;vertical-align:middle}.netag svg{width:11px;height:11px}
 @media (min-width:761px) and (max-width:1450px){.ohead [data-a=pdf] .lbl,.ohead [data-a=dup] .lbl{display:none}}
+
+/* revisión de facturas (mismo estilo que el aviso de la mañana) */
+#revw{position:fixed;inset:0;z-index:46;background:rgba(20,15,35,.62);display:grid;place-items:center;padding:2vh 2vw}
+.rvall{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;padding:4px 12px;cursor:pointer}.rvall span{margin-left:auto;color:var(--mute);font-weight:500;font-size:14px}
+#revw input[type=checkbox]{width:20px;height:20px;accent-color:var(--p);flex:none}.rvr{display:flex;align-items:center;padding-left:12px;border-top:1px solid var(--line)}.rvr:first-child{border-top:0}.rvr .mor{border-top:0}
+#revw footer span{flex:1}.revre{border-color:var(--orange);color:var(--orange)}.revre b{margin-left:auto;background:var(--orange);color:#fff;border-radius:999px;padding:0 8px}
+@media (max-width:760px){#revw{padding:0}#revw .mor{flex-wrap:nowrap}#revw .mobox>footer .btn{width:auto;flex:1}}
+@media (min-width:761px) and (max-width:1800px){.ohead:has(.stb) [data-a=pdf] .lbl,.ohead:has(.stb) [data-a=dup] .lbl{display:none}}

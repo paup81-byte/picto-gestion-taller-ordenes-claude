@@ -94,7 +94,7 @@ const firstPhase=()=>(phases().find(p=>!p.final)||phases()[0])?.id||'';
 const catItem=(k,id)=>id?S.cat[k].find(x=>x.id===id):null;
 const codeTxt=x=>x?(x.ref?`${x.ref} · ${x.name}`:x.name):'';
 const catLbl=(k,id,fb)=>{const it=catItem(k,id);return it?codeTxt(it):(fb||'')};
-const getOrder=id=>S.orders.get(id)||S.hist.get(id);
+const getOrder=id=>S.orders.get(id)||S.hist.get(id)||S.rev?.get(id);
 const allOrders=()=>[...S.orders.values(),...S.hist.values()];
 // duración en días naturales (1 si no se ha indicado). «due» es el primer día y endOf el último
 const daysOf=o=>Math.max(1,Math.round(+o?.days)||1);
@@ -193,10 +193,12 @@ function subscribe(){
  S.db.collection('products').onSnapshot(snap=>{const m=new Map();for(const d of snap.docs)m.set(d.id,{...d.data(),_id:d.id});S.prods=m;refresh()},subErr);
  S.db.collection('suppliers').onSnapshot(snap=>{const m=new Map();for(const d of snap.docs)m.set(d.id,{...d.data(),_id:d.id});S.sups=m;refresh()},subErr);
  S.db.collection('catalog').onSnapshot(snap=>{const c={mat:[],lam:[],sop:[],aca:[]};for(const d of snap.docs)if(c[d.id])c[d.id]=d.data().items||[];S.cat=c;refresh()},subErr);
+ subRev();
  S.db.doc('settings/main').onSnapshot(d=>{S.set={...clone(DEF),...(d.exists?d.data():{})};applySettings();refresh()},subErr);
  S.db.doc('meta/backup').onSnapshot(d=>{S.backupT=d.exists?(+d.data().t||0):0;if(UI.view==='ordenes')V.ordenes.mount();else if(UI.view==='ajustes')V.ajustes.refresh()},()=>{});
  S.db.doc('counters/orders').onSnapshot(d=>{S.counter=d.exists?(+d.data().last||0):0},()=>{});
 }
+function subRev(){S.db.collection('orders').where('rev.st','==','pend').onSnapshot(snap=>{const m=new Map();for(const d of snap.docs){const o=d.data();if(o.status==='history')m.set(d.id,{...o,_id:d.id})}S.rev=m;if(!snap.metadata.fromCache)S.revOK=true;refresh()},e=>console.warn('revisión',e))}
 function ensureHist(){if(S.histOn||!S.db)return;S.histOn=true;
  S.db.collection('orders').where('status','==','history').onSnapshot(snap=>{const m=new Map();for(const d of snap.docs)m.set(d.id,{...d.data(),_id:d.id});S.hist=m;S.histReady=true;refresh()},e=>{S.histOn=false;subErr(e)})}
 const lastNote={};
@@ -205,7 +207,7 @@ async function notifyRemote(id,msg){if(lastNote[msg]&&Date.now()-lastNote[msg]<4
 /* ================= render diferido mientras se edita ================= */
 let dirty=false;
 function isEditing(){const a=document.activeElement;return!!(a&&a.closest('.ed')&&a.matches('input:not([type=checkbox]):not([type=file]),textarea'))}
-function refresh(){if(isEditing()){dirty=true;return}dirty=false;renderSide();mornDraw();V[UI.view]?.refresh?.();if(M.cur&&!M.cur.static)modalRender()}
+function refresh(){if(isEditing()){dirty=true;return}dirty=false;renderSide();revDraw();mornDraw();V[UI.view]?.refresh?.();if(M.cur&&!M.cur.static)modalRender()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty&&!isEditing())refresh()},0));
 
 function applySettings(){document.body.classList.remove('rs-normal','rs-comodo');if(S.set.row&&S.set.row!=='compact')document.body.classList.add('rs-'+S.set.row);
@@ -220,14 +222,14 @@ function renderSide(){const act=[...S.orders.values()].filter(o=>o.status==='act
  const pend=act.reduce((n,o)=>n+(o.peds||[]).filter(p=>p.st!=='rec').length,0);const trash=[...S.orders.values()].filter(o=>o.status==='trash').length;
  const inst=act.filter(o=>outOf(o.out)?.loc).length;
  const bill=[...S.orders.values()].filter(o=>o.status==='bill').length;const pcut=allCuts(['pend']).length;const cnt={corte:pcut,facturar:bill,ordenes:act.length,pedidos:pend,instalaciones:inst,papelera:trash};
- const APPV='2026.12.28-3';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
+ const APPV='2026.12.28-4';$('#side').innerHTML=NAV.map(([k,l,ic])=>{let h=`<a href="#${k==='nueva'?UI.view:k}" data-nav="${k}" class="${UI.view===k?'on':''}">${ic}<span>${l}</span>${cnt[k]?`<span class="n ${k==='ordenes'&&urg?'r':''}" title="${k==='ordenes'&&urg?urg+' urgentes':''}">${cnt[k]}</span>`:''}</a>`;
   if(k==='materiales')h+=MTABS.map(([ck,cl])=>`<a class="sub ${UI.view==='materiales'&&UI.mk===ck?'on':''}" href="#mat-${ck}">${cl}</a>`).join('');
   if(k==='corte'){const ped=allCuts(['ped']).length,tal=allCuts(['taller']).length;const sub=(t,n,c,l)=>n?`<a class="sub cst" href="#corte-${t}" title="${l}"><i style="background:${c}"></i>${n} ${l}</a>`:'';
-   h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+(window.PICTO_FB?`<button class="mornre" data-mo="show">${IC.cal}Resumen del día</button>`:'')+`<div class="appv">Versión ${APPV}</div>`}
+   h+=sub('pend',pcut,'#7351B5','por cortar / pedir')+sub('run',ped,'#1E88E5','pendiente de recibir')+sub('run',tal,'#FB8C00','en taller')+'<hr>'}return h}).join('')+(revMine()&&S.rev?.size?`<button class="mornre revre" data-rv="show">${IC.check}Revisar facturas <b>${S.rev.size}</b></button>`:'')+(window.PICTO_FB?`<button class="mornre" data-mo="show">${IC.cal}Resumen del día</button>`:'')+`<div class="appv">Versión ${APPV}</div>`}
 
 /* ================= router ================= */
 const V={};
-function route(){let h=location.hash.slice(1)||'ordenes';if(h==='productos'){location.replace('#mat-mat');return}if(h.startsWith('mat-')){UI.mk=h.slice(4);h='materiales'}if(h.startsWith('corte-')){UI.ct=h.slice(6);LS.set('ct',UI.ct);location.replace('#corte');if(UI.view==='corte'){V.corte.mount();renderSide()}return}if(h==='materiales'&&!MTABS.some(t=>t[0]===UI.mk))UI.mk='mat';
+function route(){let h=location.hash.slice(1)||'ordenes';if(h==='productos'){location.replace('#mat-mat');return}if(h==='revisar'||h.startsWith('revisar-')){revLink=h.slice(8).split(',').filter(Boolean);revLinkOn=true;location.replace('#'+(V[UI.view]?UI.view:'ordenes'));return}if(h.startsWith('mat-')){UI.mk=h.slice(4);h='materiales'}if(h.startsWith('corte-')){UI.ct=h.slice(6);LS.set('ct',UI.ct);location.replace('#corte');if(UI.view==='corte'){V.corte.mount();renderSide()}return}if(h==='materiales'&&!MTABS.some(t=>t[0]===UI.mk))UI.mk='mat';
  if(h==='nueva'){openNew();location.replace('#'+UI.view);return}
  if(!V[h])h='ordenes';UI.view=h;popClose();if(['historial','clientes'].includes(h))ensureHist();
  $('#view').innerHTML='';V[h].mount();renderSide()}
@@ -289,12 +291,16 @@ async function finishOrder(id){const o=getOrder(id);if(!o)return;if(dispPending(
  await saveOrder(id,{status:'bill',finAt:Date.now(),finBy:S.me},'Terminada · pendiente de facturar');notify('bill',id);UI.sel.delete(id);toast(`Orden ${o.num} en «Pendiente de facturar».`,'ok')}
 async function billOrders(ids,silent){ids=ids.filter(i=>getOrder(i)?.status==='bill');if(!ids.length)return;
  if(!silent&&!await ask(ids.length===1?`¿Marcar la orden ${getOrder(ids[0]).num} como facturada y pasarla al historial?`:`¿Marcar ${ids.length} órdenes como facturadas y pasarlas al historial?`,'Facturada · al historial'))return;
- for(const i of ids){const snap=clone(getOrder(i));await saveOrder(i,{status:'history',billAt:Date.now(),billBy:S.me},'Facturada · archivada en historial');if(snap)notify('hist',i,{o:{...snap,status:'history'}})}UI.bsel?.clear();toast(ids.length===1?`Orden ${getOrder(ids[0])?.num??''} facturada y archivada en el historial.`:`${ids.length} órdenes archivadas en el historial.`,'ok')}
+ // cada orden facturada queda pendiente de revisar; sale un solo email con todas (y no se repite el de «Facturada» a quien ya recibe este)
+ const rc=notifCfg('rev'),rto=rc.on?(rc.to||[]).filter(Boolean):[],hc=notifCfg('hist'),done=[];
+ for(const i of ids){const snap=clone(getOrder(i));await saveOrder(i,{status:'history',billAt:Date.now(),billBy:S.me,rev:{st:'pend',t:Date.now(),by:S.me||''}},'Facturada · archivada en historial, pendiente de revisar');if(snap){done.push({...snap,_id:i});if((hc.to||[]).some(x=>x&&!rto.includes(x)))notify('hist',i,{o:{...snap,status:'history'},skip:rto})}}
+ if(rto.length&&done.length)sendRevMail('rev',done);
+UI.bsel?.clear();toast(ids.length===1?`Orden ${getOrder(ids[0])?.num??''} facturada y archivada en el historial.`:`${ids.length} órdenes archivadas en el historial.`,'ok')}
 async function unbill(id){const o=getOrder(id);if(!o)return;if(!await ask(`¿Devolver la orden ${o.num} a Órdenes activas?`,'Devolver a activas'))return;await saveOrder(id,{status:'active',finAt:null},'Devuelta a órdenes activas desde pendiente de facturar')}
 async function trashOrder(id){const o=getOrder(id);if(!o)return;if(!await ask(`¿Mover la orden ${o.num} (${o.cli||'sin cliente'}) a la papelera? Podrás recuperarla.`,'Mover a la papelera',true))return;
  await saveOrder(id,{status:'trash',prevStatus:o.status,delAt:Date.now(),delBy:S.me},'Movida a la papelera');UI.sel.delete(id);if(M.cur?.id===id)modalClose();toast(`Orden ${o.num} en la papelera.`)}
 async function reactivate(id){const o=getOrder(id);if(!o)return;if(!await ask(`¿Reactivar la orden ${o.num}? Volverá a Órdenes activas.`,'Reactivar'))return;
- await saveOrder(id,{status:'active',phase:firstPhase(),finAt:null},'Reactivada desde el historial');toast(`Orden ${o.num} reactivada.`,'ok')}
+ await saveOrder(id,{status:'active',phase:firstPhase(),finAt:null,rev:null},'Reactivada desde el historial');toast(`Orden ${o.num} reactivada.`,'ok')}
 async function createOrder(d){if(!needWrite())return null;const n=await reserveNum(d.num??null);
  const ref=S.db.collection('orders').doc();const now=Date.now();
  const o={cid:'',cli:'',work:'',out:outs()[0]?.id||'',loc:'',addr:'',des:dstates()[0]?.id||'',phase:firstPhase(),urg:false,due:'',days:1,notes:'',entry:todayISO(),contact:'',phone:'',email:'',mfg:'',path:'',files:[],desNotes:'',lines:[],peds:[],inst:{},
@@ -558,7 +564,7 @@ const fld=(label,inner,cls='')=>`<div class="f ${cls}"><label>${label}</label>${
 const inp=(f,v,extra='')=>`<input class="fi" data-f="${f}" value="${esc(v??'')}" ${extra}>`;
 function fichaHtml(){const id=M.cur.id,o=getOrder(id);if(!o)return`<div class="mhead"><h2>Orden no encontrada</h2><span class="grow"></span>${closeX}</div><div class="mbody"><p>Puede que se haya eliminado definitivamente.</p></div>`;
  const tab=M.cur.tab,ph=phaseOf(o.phase),ot=outOf(o.out);const L=o.lines||[],Pd=o.peds||[],Fs=o.files||[];
- const st=o.status==='history'?`<span class="stb">Historial · terminada ${fd(o.finAt)}${o.billAt?' · facturada '+fd(o.billAt):''}</span>`:o.status==='bill'?`<span class="stb" style="color:var(--blue)">Pendiente de facturar · terminada ${fd(o.finAt)}</span>`:o.status==='trash'?'<span class="stb" style="color:var(--red)">En la papelera</span>':'';
+ const st=o.status==='history'?`<span class="stb">Historial · terminada ${fd(o.finAt)}${o.billAt?' · facturada '+fd(o.billAt):''}${o.rev?.st==='pend'?' · <b style="color:var(--orange)">pendiente de revisar</b>':o.rev?.st==='ok'?` · <b style="color:var(--green)" title="${esc('Por '+nm(o.rev.okBy))}">revisada ${fd(o.rev.ok)}</b>`:''}</span>`:o.status==='bill'?`<span class="stb" style="color:var(--blue)">Pendiente de facturar · terminada ${fd(o.finAt)}</span>`:o.status==='trash'?'<span class="stb" style="color:var(--red)">En la papelera</span>':'';
  const tabs=[['datos','Datos'],['mat',`Materiales (${L.length})`],['cut',`Cortes (${(o.cuts||[]).length})`],['ped',`Pedidos externos (${Pd.length})`],['arch',`Archivos y enlaces (${Fs.length})`],['inst','Entrega / instalación'],['log','Cambios']];
  let body='';
  if(tab==='datos')body=`<div class="fgrid">
@@ -849,7 +855,7 @@ V.historial={mount(){const H=UI.H;
    .sort((a,b)=>(b.finAt||0)-(a.finAt||0)||b.num-a.num);this.list=list;
   $('#hstats').innerHTML=`<span><b>${list.length}</b> de ${S.hist.size} trabajos</span>`;
   el.innerHTML=list.length?`<table class="t"><thead><tr><th style="width:80px">Nº</th><th>Cliente</th><th>Trabajo</th><th>Salida</th><th>Localidad</th><th>Materiales</th><th>Terminada</th><th style="width:310px"></th></tr></thead><tbody>
-  ${list.slice(0,H.lim).map(o=>`<tr data-id="${esc(o._id)}"><td class="b" style="font-size:15px">${esc(o.num)}</td><td>${esc(o.cli)}</td><td>${esc(o.work)}</td><td>${esc(outOf(o.out)?.name||'')}</td><td>${esc(o.loc)}</td>
+  ${list.slice(0,H.lim).map(o=>`<tr data-id="${esc(o._id)}"><td class="b" style="font-size:15px">${esc(o.num)}</td><td>${esc(o.cli)}${o.rev?.st==='pend'?' <span class="tag" style="background:var(--orange)">Por revisar</span>':o.rev?.st==='ok'?' <span class="tag" style="background:var(--green)">Revisada</span>':''}</td><td>${esc(o.work)}</td><td>${esc(outOf(o.out)?.name||'')}</td><td>${esc(o.loc)}</td>
   <td class="small">${[...new Set((o.lines||[]).map(l=>(l.matT||'').split(' · ')[0]).filter(Boolean))].map(r=>`<span class="chip">${esc(r)}</span>`).join('')}</td><td>${fd(o.finAt)}</td>
   <td><span class="acts"><button class="btn sm g" data-a="open">${IC.doc}Abrir</button><button class="btn sm" data-a="pdf">${IC.pdf}PDF</button><button class="btn sm" data-a="dup">${IC.copy}Duplicar</button><button class="btn sm b" data-a="react">${IC.undo}Reactivar</button></span></td></tr>`).join('')}</tbody></table>
   ${list.length>H.lim?`<div class="addrow"><button class="btn" id="hmore">Mostrar más (${list.length-H.lim} restantes)</button></div>`:''}`
@@ -1152,6 +1158,49 @@ document.addEventListener('dragover',e=>{if(!evDrag)return;const d=dayAt(e);if(!
 document.addEventListener('drop',e=>{const id=evDrag;if(!id)return;const d=dayAt(e);evDrag=null;dayOff();if(!d)return;e.preventDefault();const o=getOrder(id),day=dayAdd(d,-evGrab);if(!o||o.due===day||!needWrite())return;
  saveOrder(id,{due:day},`Fecha salida: ${fdate(o.due)||'(vacía)'} → ${fdate(day)}`);toast(`Orden ${o.num} pasada al ${spanTxt(day,daysOf(o))}.`,'ok')});
 
+/* ================= revisión de facturas =================
+   Al marcar «Facturada» la orden queda con rev.st='pend'. Quien revisa pulsa «Revisadas»: sale el email a administración y pasa a rev.st='ok'. */
+let revLink=[],revLinkOn=false,revSel=null,revShown=new Set(),revClosed=0,revBusy=false;
+function revUsers(){return Array.isArray(S.set.revUsers)?S.set.revUsers:['paup81@gmail.com']}
+function revMine(){return !!window.PICTO_FB&&!!S.me&&revUsers().map(x=>x.toLowerCase()).includes(String(S.me).toLowerCase())}
+const revList=()=>[...(S.rev?.values()||[])].sort((a,b)=>(a.rev?.t||0)-(b.rev?.t||0)||a.num-b.num);
+// sale al entrar; si la web sigue abierta y se facturan más, vuelve a salir como mucho cada media hora
+const revDue=()=>revMine()&&S.revOK&&revList().some(o=>!revShown.has(o._id))&&Date.now()-revClosed>18e5;
+function revTick(){if(!S.ready||!S.revOK||document.hidden||revSel||$('#gremind')||$('#fbgate')||!$('#dlg').hidden||M.cur||isEditing())return;
+ if(revLinkOn){revLinkOn=false;const ids=revLink.filter(i=>S.rev.has(i));if(!revMine())return toast(`Las facturas las revisa ${revUsers().join(', ')}. Has entrado con ${S.me}.`,'err');
+  if(!S.rev.size||(revLink.length&&!ids.length))return toast('Esas facturas ya están revisadas.','ok');mornHide();return revShow(revLink.length?ids:null)}
+ if(revDue()&&!$('#morn'))revShow()}
+if(window.PICTO_FB)setInterval(revTick,1000);
+function revShow(ids){const l=revList();revSel=new Set(ids||l.map(o=>o._id));l.forEach(o=>revShown.add(o._id));const w=document.createElement('div');w.id='revw';document.body.appendChild(w);revDraw();$('[data-rv=ok]',w)?.focus({preventScroll:true})}
+function revHide(){revSel=null;revClosed=Date.now();$('#revw')?.remove()}
+function revDraw(){const w=$('#revw');if(!w||!revSel)return;const l=revList();if(!l.length)return revHide();for(const i of[...revSel])if(!S.rev.has(i))revSel.delete(i);const n=revSel.size,top=$('.mobody',w)?.scrollTop||0;
+ w.innerHTML=`<div class="mobox one" role="dialog" aria-modal="true" aria-label="Facturas pendientes de revisar"><header><div><h2>Facturas pendientes de revisar</h2><p>${l.length===1?'1 trabajo facturado espera':l.length+' trabajos facturados esperan'} tu revisión para enviar la factura</p></div><button data-rv="close" aria-label="Cerrar">${IC.x}</button></header>
+ <div class="mobody"><div><label class="rvall"><input type="checkbox" data-rv="all" ${n===l.length?'checked':''}> Seleccionar todas <span>${n} de ${l.length}</span></label>
+ <div class="moday" style="margin-top:8px">${l.map(o=>`<div class="rvr"><input type="checkbox" data-rv="one" data-i="${esc(o._id)}" ${revSel.has(o._id)?'checked':''} aria-label="Orden ${esc(o.num)}"><button class="mor" data-a="open" data-id="${esc(o._id)}" title="Abrir ficha"><b class="mon">${esc(o.num)}</b><span class="mot"><b>${esc(o.cli||'Sin cliente')}</b><span>${esc(o.work||'')}</span><small>Facturada el ${fd(o.billAt||o.rev?.t)} por ${esc(nm(o.rev?.by||o.billBy))}</small></span></button></div>`).join('')}</div></div></div>
+ <footer><span>Al pulsar «Revisadas» se avisa por email a ${esc((notifCfg('revok').to||[]).join(', ')||'administración')}.</span><button class="btn" data-rv="close">Más tarde</button><button class="btn p" data-rv="ok" ${n&&!revBusy?'':'disabled'}>${IC.check}${revBusy?'Enviando…':n===1?'Revisada (1)':`Revisadas (${n})`}</button></footer></div>`;
+ const all=$('[data-rv=all]',w);all.indeterminate=n>0&&n<l.length;$('.mobody',w).scrollTop=top;resolveNames(l.map(o=>o.rev?.by||o.billBy))}
+async function revDone(){if(revBusy||!revSel?.size||!needWrite())return;const l=revList().filter(o=>revSel.has(o._id)).map(clone);if(!l.length)return;revBusy=true;revDraw();
+ try{const c=notifCfg('revok');if(c.on&&(c.to||[]).length){if(!await sendRevMail('revok',l))return}
+  else toast('El aviso «Facturas revisadas» está desactivado en Ajustes: se marcan sin enviar email.');
+  for(const o of l)await saveOrder(o._id,{rev:{st:'ok',ok:Date.now(),okBy:S.me||''}},'Factura revisada · se puede enviar')}
+ finally{revBusy=false;revDraw()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if(!b)return;const k=b.dataset.rv;
+ if(k==='show'){document.body.classList.remove('mside');if(!revSel&&S.rev?.size)revShow()}if(k==='close')revHide();if(k==='ok')revDone();
+ if(k==='all'&&revSel){revSel=new Set(b.checked?revList().map(o=>o._id):[]);revDraw()}if(k==='one'&&revSel){revSel[b.checked?'add':'delete'](b.dataset.i);revDraw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&revSel&&!M.cur&&$('#dlg').hidden)revHide()});
+// un solo email con la lista de órdenes: 'rev' (a revisar, con botón) o 'revok' (revisadas, a administración)
+async function sendRevMail(ev,list,test){const def=NEV.find(x=>x[0]===ev),to=(notifCfg(ev).to||[]).filter(Boolean),pend=ev==='rev';if(!to.length){toast(`Añade algún correo para «${def[1]}».`,'err');return false}if(!S.mcp){toast('Gmail no está disponible en esta vista.','err');return false}
+ if(window.PICTO_GOK&&!window.PICTO_GOK()&&window.PICTO_GASK){try{await window.PICTO_GASK()}catch{}}
+ const nums=list.map(o=>o.num).join(', '),n1=list.length===1,url=pend?`${APP_URL}#revisar${test||list.length>60?'':'-'+list.map(o=>o._id).join(',')}`:APP_URL;
+ const head=pend?(n1?'Trabajo facturado, pendiente de revisar':`${list.length} trabajos facturados, pendientes de revisar`):(n1?'Factura revisada: ya se puede enviar':`${list.length} facturas revisadas: ya se pueden enviar`);
+ const subject=`${test?'[Prueba] ':''}[PICTO] ${pend?'Pendiente de revisar':'Revisado, se puede enviar la factura'} · ${n1?[nums,list[0].cli,list[0].work].filter(Boolean).join(' - '):'órdenes '+(nums.length>90?nums.slice(0,90)+'…':nums)}`.replace(/\s+/g,' ');
+ const td='style="padding:8px 10px;border-bottom:1px solid #e4e2ea;vertical-align:top;text-align:left"';
+ const html=`<div style="font-family:Arial,sans-serif;font-size:14px;color:#1d1b24;max-width:640px"><div style="background:${pend?'#7351B5':'#2E9E4F'};color:#fff;padding:12px 16px;border-radius:8px 8px 0 0"><b style="font-size:17px">PICTO · ${esc(head)}</b></div>
+ <table style="border-collapse:collapse;width:100%;border:1px solid #e4e2ea"><tr><th ${td}>Orden</th><th ${td}>Cliente</th><th ${td}>Trabajo</th></tr>${list.map(o=>`<tr><td ${td}><b>${esc(o.num)}</b></td><td ${td}>${esc([o.cli,o.csub].filter(Boolean).join(' · '))}</td><td ${td}>${esc(o.work||'')}</td></tr>`).join('')}</table>
+ <p>${pend?'Facturado por':'Revisado por'} ${esc(nm(S.me))}.</p><p><a href="${esc(url)}" style="display:inline-block;background:#4CAF50;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:16px">${pend?'Revisadas':'Abrir PICTO Órdenes'}</a></p>${pend?'<p style="color:#666;font-size:13px">Se abre el gestor con estos trabajos ya seleccionados. Pulsa allí «Revisadas» y se avisará a administración.</p>':''}</div>`;
+ const body=`${head}\n\n${list.map(o=>`- ${[o.num,o.cli,o.work].filter(Boolean).join(' - ')}`).join('\n')}\n\n${pend?'Facturado por':'Revisado por'} ${nm(S.me)}.\n\n${pend?'Marcar como revisadas':'Abrir PICTO Órdenes'}: ${url}`;
+ try{await S.mcp.callTool(GM,'send_message',{to,subject,htmlBody:html,body});toast(`Aviso «${def[1]}» enviado a ${to.join(', ')}.`,'ok');return true}catch(e){console.warn(e);toast(`No se pudo enviar el aviso «${def[1]}»: ${mcpMsg(e,GM)}`,'err');return false}}
+
 /* ================= aviso de la mañana ================= */
 const MORN=[['week','Órdenes de esta semana','Entregas, recogidas, envíos e instalaciones de hoy, mañana y el resto de la semana',1],['late','Órdenes atrasadas','Con la fecha de salida ya pasada y sin entregar',1],['urg','Órdenes urgentes','Marcadas como URG y sin terminar',1],
  ['bill','Pendientes de facturar','Órdenes terminadas que faltan por facturar',1],['cuts','Placas pendientes de cortar','Placas por cortar o pedir, y las que están en taller',1],['peds','Material externo sin recibir','Pedidos a proveedores que no han llegado',1],
@@ -1165,7 +1214,7 @@ const isoAdd=dayAdd;
 // una vez al día por usuario y dispositivo, dentro del horario; también si la web se quedó abierta de ayer
 function mornTick(){if(mornA||!S.ready||!S.ordOK||document.hidden)return;const c=mornCfg(),u=mornMine();if(!c.on||!u||LS.get(mornKey(),'')===todayISO())return;
  const h=new Date().toTimeString().slice(0,5);if(h<(c.from||'00:00')||h>=(c.to||'23:59'))return;
- if(M.cur||!$('#dlg').hidden||$('#gremind')||$('#fbgate')||isEditing())return;
+ if(M.cur||!$('#dlg').hidden||$('#gremind')||$('#fbgate')||$('#revw')||isEditing()||(window.PICTO_FB&&!S.revOK&&performance.now()<20000)||revDue())return;
  const d=mornData(u.a);if(!u.a.week&&!d.tiles.length){LS.set(mornKey(),todayISO());return}mornShow(u.a)}
 if(window.PICTO_FB)setInterval(mornTick,3000);
 function mornData(a){const t=todayISO(),dow=(new Date(t+'T12:00:00').getDay()+6)%7,end=isoAdd(t,6-dow);
@@ -1194,6 +1243,7 @@ function mornDraw(){const w=$('#morn');if(!w||!mornA)return;const{t,days,tiles}=
  const tl=tiles.length?`<section class="mot2"><h4>Pendiente</h4>${tiles.map(x=>{const b=`<b>${x.n}</b><span>${esc(x.t)}${x.sub?`<small>${esc(x.sub)}</small>`:''}</span>`;return x.l?`<details data-k="${x.k}" ${open.has(x.k)?'open':''} style="--c:${x.c}"><summary class="motile">${b}<i>${IC.down}</i></summary>${x.l.map(o=>mornRow(o,true)).join('')}</details>`:`<button class="motile" data-mo="go" data-go="${x.go}" style="--c:${x.c}">${b}<i>${IC.ext}</i></button>`}).join('')}</section>`:'';
  w.innerHTML=`<div class="mobox ${wk&&tl?'':'one'}" role="dialog" aria-modal="true" aria-label="Resumen del día"><header><div><h2>${h<14?'Buenos días':h<21?'Buenas tardes':'Buenas noches'}${nom?', '+esc(nom):''}</h2><p>${esc(mornLong(t))}</p></div><button data-mo="close" aria-label="Cerrar">${IC.x}</button></header><div class="mobody">${wk}${tl}${!wk&&!tl?'<p>No hay nada pendiente.</p>':''}</div><footer><span>Pulsa una orden para abrir su ficha.</span><button class="btn p" data-mo="close">${IC.check}Entendido</button></footer></div>`;$('.mobody',w).scrollTop=top}
 function mornShow(a){mornA=a;let w=$('#morn');if(!w){w=document.createElement('div');w.id='morn';document.body.appendChild(w)}mornDraw();$('footer .btn',w).focus({preventScroll:true})}
+function mornHide(){mornA=null;$('#morn')?.remove()}
 function mornClose(){if(!mornA)return;mornA=null;$('#morn')?.remove();if(mornMine())LS.set(mornKey(),todayISO())}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mo]');if(!b)return;const m=b.dataset.mo;
  if(m==='show'){document.body.classList.remove('mside');mornShow(mornMine()?.a||mornDef())}
@@ -1636,10 +1686,10 @@ function gcalSelect(attr,cur,o){const g=S.set.gcal||{};const auto=o?gcalTarget({
 const NEV=[['new','Nueva orden creada','Se ha creado la orden'],['design','Cambio de estado de diseño','Ha cambiado el estado de diseño'],['files','Archivo o enlace añadido','Se han añadido archivos o enlaces'],
  ['pend_env','Pendiente de envío','La orden está terminada y PENDIENTE DE ENVÍO'],['pend_ent','Pendiente de entrega','La orden está terminada y PENDIENTE DE ENTREGA'],['pend_rec','Pendiente de recogida','La orden está terminada y PENDIENTE DE RECOGIDA'],
  ['done_env','Enviado','La orden se ha ENVIADO'],['done_ent','Entregado','La orden se ha ENTREGADO'],['done_rec','Recogido por el cliente','El cliente ha RECOGIDO la orden'],
- ['bill','Pasa a pendiente de facturar','La orden pasa a PENDIENTE DE FACTURAR'],['hist','Facturada · pasa al historial','La orden se ha FACTURADO y pasa al HISTORIAL'],['ped_rec','Material externo recibido','Se ha RECIBIDO material de un proveedor externo'],['nent','Nota de entrega solicitada','Se necesita una NOTA DE ENTREGA IMPRESA de este trabajo']];
-function notifCfg(ev){const n=S.set.notif?.[ev];if(n)return n;if(ev==='new'&&S.set.mail)return{on:!!S.set.mail.on,to:S.set.mail.to||[]};if(ev==='nent')return{on:true,to:['admin@picto.es']};return{on:false,to:[]}}
+ ['bill','Pasa a pendiente de facturar','La orden pasa a PENDIENTE DE FACTURAR'],['hist','Facturada · pasa al historial','La orden se ha FACTURADO y pasa al HISTORIAL'],['ped_rec','Material externo recibido','Se ha RECIBIDO material de un proveedor externo'],['rev','Facturadas · pendientes de revisar','Órdenes FACTURADAS, PENDIENTES DE REVISAR antes de enviar las facturas'],['revok','Facturas revisadas · se pueden enviar','Facturas REVISADAS: ya se pueden enviar al cliente'],['nent','Nota de entrega solicitada','Se necesita una NOTA DE ENTREGA IMPRESA de este trabajo']];
+function notifCfg(ev){const n=S.set.notif?.[ev];if(n)return n;if(ev==='new'&&S.set.mail)return{on:!!S.set.mail.on,to:S.set.mail.to||[]};if(ev==='nent'||ev==='revok')return{on:true,to:['admin@picto.es']};if(ev==='rev')return{on:true,to:['info@picto.es']};return{on:false,to:[]}}
 function notify(ev,id,extra={}){const c=notifCfg(ev);if(!c.on||!(c.to||[]).length)return;setTimeout(()=>sendMail(ev,id,extra),400)}
-async function sendMail(ev,id,extra={},test){const c=notifCfg(ev);const to=(c.to||[]).filter(Boolean);const def=NEV.find(x=>x[0]===ev)||NEV[0];
+async function sendMail(ev,id,extra={},test){const c=notifCfg(ev);const to=(c.to||[]).filter(x=>x&&!(extra.skip||[]).includes(x));const def=NEV.find(x=>x[0]===ev)||NEV[0];
  if(!to.length)return toast(`Añade algún correo para «${def[1]}».`,'err');if(!S.mcp)return toast('Gmail no está disponible en esta vista.','err');
  const o=test?{num:'0000',cli:'Cliente de prueba',work:'Prueba de aviso',out:outs()[0]?.id,due:todayISO(),phase:firstPhase(),des:dstates()[0]?.id,notes:'Correo de prueba de PICTO Órdenes.',lines:[]}:(extra.o||getOrder(id)||await waitOrder(id));if(!o)return;
  const ot=outOf(o.out),ph=phaseOf(o.phase),ds=dsOf(o.des),d=o.disp||{};
@@ -1813,7 +1863,7 @@ V.ajustes={mount(){this.refresh()},
   <table class="t" style="max-width:1100px"><thead><tr><th style="width:260px">Situación</th><th style="width:70px">Activo</th><th>Destinatarios</th><th style="width:90px"></th></tr></thead><tbody>
   ${NEV.map(([k,l,d])=>{const c=notifCfg(k);return`<tr><td><b>${esc(l)}</b><div class="muted small">${esc(d)}</div></td><td class="c"><input type="checkbox" data-s="notif.${k}.on" ${c.on?'checked':''} style="width:17px;height:17px;accent-color:var(--p)"></td>
   <td><input class="cell fi" data-s="notif.${k}.to" value="${esc((c.to||[]).join(', '))}" placeholder="taller@picto.es, oficina@picto.es"></td><td><button class="btn sm" data-a="mailtest" data-ev="${k}">Probar</button></td></tr>`}).join('')}</tbody></table>
-  <div class="addrow"><input class="fi" id="nAll" placeholder="Correos para todas las situaciones" style="max-width:420px"><button class="btn sm" data-a="nall">Aplicar a todas</button><span class="muted small">Rellena todas las filas con estos correos y las activa, menos la de la nota de entrega.</span></div></div>
+  <div class="addrow"><input class="fi" id="nAll" placeholder="Correos para todas las situaciones" style="max-width:420px"><button class="btn sm" data-a="nall">Aplicar a todas</button><span class="muted small">Rellena todas las filas con estos correos y las activa, menos la de la nota de entrega y la de facturas revisadas.</span></div><div class="fgrid" style="max-width:640px;margin-top:12px">${fld('Cuentas que revisan las facturas (al entrar les sale la ventana de revisión)',`<input class="fi" data-s="revu" value="${esc(revUsers().join(', '))}" placeholder="nombre@gmail.com">`,'s4')}</div></div>
   ${window.PICTO_FB?mornCard():''}
   <div class="card"><h3>Notificaciones</h3><label class="chk"><input type="checkbox" id="ntf" ${UI.toasts?'checked':''}> Avisarme en pantalla cuando otro usuario cambie una orden</label><p class="hint">Preferencia de este ordenador.</p></div>
   ${window.PICTO_FB?fbCards():''}<div class="card" ${window.PICTO_FB?'style="display:none"':''}><h3>Usuarios autorizados y permisos</h3><p>El acceso se gestiona desde el botón <b>Compartir</b> de esta página en Claude: solo entran las personas invitadas.</p>
@@ -1844,12 +1894,14 @@ V.ajustes={mount(){this.refresh()},
   if(act==='mornadd'){const e=parseMails($('#mornNew').value.toLowerCase());if(!e.length)return toast('Elige una persona de la lista.','err');const c=clone(mornCfg());for(const x of e)if(!c.users.some(u=>u.e===x))c.users.push({e:x,a:mornDef()});saveSettings({morning:c});$('#mornNew').value='';document.activeElement?.blur?.();this.refresh()}
   if(act==='morndel'){const c=clone(mornCfg());const u=c.users[i];if(u)ask(`¿Quitar a ${u.e} del aviso de la mañana?`,'Quitar',true).then(ok=>{if(ok){c.users.splice(i,1);saveSettings({morning:c})}})}
   if(act==='mornsee')mornShow(mornMine()?.a||mornDef());
+  if(act==='mailtest'&&['rev','revok'].includes(a.dataset.ev))return sendRevMail(a.dataset.ev,[{num:'0000',cli:'Cliente de prueba',work:'Prueba de aviso'}],true);
   if(act==='mailtest')sendMail(a.dataset.ev,null,{},true);
-  if(act==='nall'){const to=parseMails($('#nAll').value);if(!to.length)return toast('Escribe algún correo válido.','err');const n={};NEV.forEach(([k])=>n[k]=k==='nent'?clone(notifCfg(k)):{on:true,to});saveSettings({notif:n});toast('Correos aplicados a todas las situaciones, menos a la nota de entrega.','ok')}}};
+  if(act==='nall'){const to=parseMails($('#nAll').value);if(!to.length)return toast('Escribe algún correo válido.','err');const n={};NEV.forEach(([k])=>n[k]=['nent','revok'].includes(k)?clone(notifCfg(k)):{on:true,to});saveSettings({notif:n});toast('Correos aplicados a todas las situaciones, menos a la nota de entrega y a las facturas revisadas.','ok')}}};
 function parseMails(v){const all=String(v||'').split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean);const ok=[...new Set(all.filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))];const bad=all.filter(x=>!ok.includes(x));if(bad.length)toast('Correos no válidos ignorados: '+bad.join(', '),'err');return ok}
 function settingChange(t){const k=t.dataset.s;const v=t.type==='checkbox'||t.type==='radio'?t.checked:t.value;
  if(k.startsWith('gcal.')){const g=clone(S.set.gcal||{});const p=k.split('.');if(p[1]==='out'){g.byOut={...(g.byOut||{}),[p[2]]:v}}else g[p[1]]=v;saveSettings({gcal:g});if(k==='gcal.on'&&v)toast('Las órdenes con fecha se irán sincronizando al modificarlas. Usa «Sincronizar» en la ficha para las existentes.');return}
  if(k.startsWith('drive.')){const d=clone(S.set.drive||{});d[k.slice(6)]=v;return saveSettings({drive:d})}
+ if(k==='revu')return saveSettings({revUsers:parseMails(v)});
  if(k.startsWith('morn.')){const c=clone(mornCfg());const[,f,i,ev]=k.split('.');if(f==='u'){if(!c.users[+i])return;c.users[+i].a[ev]=v}else c[f]=v;return saveSettings({morning:c})}
  if(k.startsWith('notif.')){const[,ev,f]=k.split('.');const n=clone(S.set.notif||{});NEV.forEach(([x])=>{if(!n[x])n[x]=clone(notifCfg(x))});n[ev]=n[ev]||{on:false,to:[]};if(f==='to'){n[ev].to=parseMails(v);if(n[ev].to.length&&!n[ev].on)n[ev].on=true}else n[ev][f]=v;return saveSettings({notif:n})}
  if(k.startsWith('mail.')){const m=clone(S.set.mail||{});if(k==='mail.to'){m.to=[...new Set(String(v).split(/[\s,;]+/).map(x=>x.trim()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))];const bad=String(v).split(/[\s,;]+/).filter(x=>x&&!m.to.includes(x));if(bad.length)toast('Correos no válidos ignorados: '+bad.join(', '),'err')}else m[k.slice(5)]=v;saveSettings({mail:m});return}

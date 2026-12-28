@@ -550,3 +550,8 @@ textarea.mdesc{min-height:96px;font-size:14.5px;line-height:1.45;resize:vertical
 button.ipend{cursor:pointer}button.ipend:hover small{text-decoration:underline}
 .iplz{display:inline-block;border-radius:6px;padding:3px 9px;font-size:13.5px;font-weight:700;white-space:nowrap;border:1px solid var(--line)}.iplz.late{background:#B71C1C;border-color:#B71C1C;color:#fff}.iplz.hoy{background:var(--p);border-color:var(--p);color:#fff}.iplz.soon{border:2px solid var(--p);color:var(--p)}.iplz.nd{border-style:dashed;color:var(--mute)}.iplz.no{border:0;color:var(--mute)}
 .t.inst tr.late td{background:var(--redbg)}.t.inst tr.fin td{opacity:.65}
+
+/* nota de entrega pedida */
+.btn.nent.on{background:var(--green);border-color:var(--green);color:#fff}.sbig.neon{border-color:var(--green);color:var(--green)}
+.netag{display:inline-flex;align-items:center;gap:2px;flex:none;background:var(--green);color:#fff;border-radius:5px;font-size:11px;font-weight:700;line-height:17px;padding:0 5px 0 3px;vertical-align:middle}.netag svg{width:11px;height:11px}
+@media (min-width:761px) and (max-width:1450px){.ohead [data-a=pdf] .lbl,.ohead [data-a=dup] .lbl{display:none}}

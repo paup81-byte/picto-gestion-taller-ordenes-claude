@@ -541,3 +541,12 @@ textarea.mdesc{min-height:96px;font-size:14.5px;line-height:1.45;resize:vertical
 .mornre{display:flex;align-items:center;gap:8px;margin:10px 12px 0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--p);font-weight:700}
 @media (max-width:760px){#morn{padding:0}.mobox,.mobox.one{width:100vw;height:100%;max-height:100%;border-radius:0}.mobody{grid-template-columns:minmax(0,1fr);padding:12px}.mobox>header{padding:12px 14px}.mobox>header h2{font-size:25px}.mobox>footer{padding:10px 12px}.mobox>footer span{display:none}.mobox>footer .btn{width:100%;justify-content:center}.mor{flex-wrap:wrap}.mohoy h3{font-size:21px}.mohoy h3,.moday h3{flex-wrap:wrap}}
 .mot2 details .motile{margin:0}
+
+/* listado de instalaciones y entregas: qué falta y plazo */
+.ichips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.ichip{display:inline-flex;align-items:center;gap:7px;border:2px solid var(--c);border-radius:999px;background:var(--panel);color:var(--ink);padding:3px 12px 3px 4px;font-size:14px;font-weight:600}.ichip b{background:var(--c);border-radius:999px;min-width:24px;text-align:center;padding:1px 6px}.ichip.on{background:color-mix(in srgb,var(--c) 22%,var(--panel))}
+.inst .inum{font-size:14.5px;font-weight:800;height:30px}
+.ipend{display:block;width:100%;text-align:left;background:none;border:0;padding:3px 0;color:var(--ink)}.ipend b{display:inline-block;border-radius:6px;padding:2px 9px;font-size:13.5px;white-space:nowrap}.ipend small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}.ipend .ff{color:var(--red);font-weight:700}
+button.ipend{cursor:pointer}button.ipend:hover small{text-decoration:underline}
+.iplz{display:inline-block;border-radius:6px;padding:3px 9px;font-size:13.5px;font-weight:700;white-space:nowrap;border:1px solid var(--line)}.iplz.late{background:#B71C1C;border-color:#B71C1C;color:#fff}.iplz.hoy{background:var(--p);border-color:var(--p);color:#fff}.iplz.soon{border:2px solid var(--p);color:var(--p)}.iplz.nd{border-style:dashed;color:var(--mute)}.iplz.no{border:0;color:var(--mute)}
+.t.inst tr.late td{background:var(--redbg)}.t.inst tr.fin td{opacity:.65}
